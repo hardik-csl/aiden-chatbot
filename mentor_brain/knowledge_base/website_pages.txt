@@ -1,0 +1,20 @@
+# Cloud Science Labs - Website Pages and URLs
+
+## Main Website
+- Homepage: https://www.cloudsciencelabs.com
+
+## Service Pages
+- Salesforce Services: https://www.cloudsciencelabs.com/salesforce-services
+- DevOps Consulting: https://www.cloudsciencelabs.com/devops-consulting-services
+- MuleSoft Services: https://www.cloudsciencelabs.com/mulesoft-services
+
+## Other Pages
+- Contact Us: https://www.cloudsciencelabs.com/contact
+- Success Stories: https://www.cloudsciencelabs.com/success-stories
+
+## When to Open Pages
+- If user asks about Salesforce services in detail, open: https://www.cloudsciencelabs.com/salesforce-services
+- If user asks about DevOps services in detail, open: https://www.cloudsciencelabs.com/devops-consulting-services
+- If user asks about MuleSoft services in detail, open: https://www.cloudsciencelabs.com/mulesoft-services
+- If user wants to contact CSL, open: https://www.cloudsciencelabs.com/contact
+- If user asks about past projects or case studies, open: https://www.cloudsciencelabs.com/success-stories

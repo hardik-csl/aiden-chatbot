@@ -1,0 +1,250 @@
+Category,Question (Prompt),Answer (Detailed),Helpful Links
+Lead Qualification & Workflow,"What are the exact criteria a lead must meet before being moved to the ""Opportunity"" stage?","**Criteria for ""Opportunity"" Stage:**
+A lead must undergo a complete **BANT** qualification before being moved to the Opportunity stage. The sales rep must confirm:
+* **Budget:** Client has clear financial parameters.
+* **Authority:** The contact is the identified decision-maker.
+* **Need:** A defined business pain point or requirement.
+* **Timeline:** A realistic and defined timeframe for implementation.",
+Lead Qualification & Workflow,"If a lead is disqualified, what is the exact process or reason code they should use in the CRM?","**Process for Disqualifying a Lead:**
+1. Select the correct **Reason Code** in the CRM. Valid codes include: No Budget, No Authority, No Need, No Timeline, Not Interested, Wrong Fit, Duplicate, or Invalid Contact.
+2. Add a **Brief Remark** explaining the context of the disqualification.
+3. Update the lead status to **Disqualified**.
+4. **Save** the record.",
+Lead Qualification & Workflow,How do we hand off a closed-won deal to the Customer Success or Delivery team?,"**Closed-Won Handoff Process:**
+A deal is officially handed off to the Customer Success or Delivery team when two conditions are met:
+1. The client has **signed the contract**.
+2. The **kickoff meeting** has been completed.
+At this point, all relevant deal details and context are formally transferred to the execution team.",
+Lead Qualification & Workflow,What are the general sales workflow that we follow,"**General Sales Workflow:**
+1. **Initial Call & Qualification:** Conduct proper BANT analysis.
+2. **Multi-Channel Follow-up:** Reach out via Email, WhatsApp, and LinkedIn. *Tactic: Share relevant industry success stories to build trust.*
+3. **Meeting Scheduled:** Once interest is confirmed, book a meeting and brief the Pre-Sales team with all necessary details.
+4. **Post-Meeting Follow-up:** Maintain timely communication.
+5. **Next Steps:** Depending on the client's needs, provide an Estimation/Proposal or arrange a Product Demo to advance the opportunity.",
+Lead Qualification & Workflow,"Q6. What are the biggest ""red flags"" that indicate a prospect is just kicking the tires and has no real intention to buy?","**Red Flags (Tire-Kickers vs. Buyers):**
+Signs that a prospect has no real intention to buy include:
+* **Dodging BANT:** Giving vague answers or avoiding questions about budget, authority, or timeline.
+* **Ghosting:** Showing initial interest but becoming unresponsive for long periods.
+* **Flaking:** Frequently rescheduling or skipping meetings.
+* **Information Vampires:** Constantly asking for demos, proposals, or detailed info without committing to any next steps.
+* **No Decision Maker:** The actual authority figure is never brought into the conversations.",
+Lead Qualification & Workflow,"Q7. If a prospect refuses to give us their exact budget during the BANT qualification, how do we handle it to still move them forward?","**Handling Budget Objections (When they refuse to share it):**
+If a prospect refuses to share their exact budget, **do not push them.** Instead, use this pivot tactic:
+1. **Ask about their current stack:** Ask which tool, solution, or vendor they are currently using.
+2. **Provide comparative examples:** Mention similar companies we have worked with.
+3. **Give a ballpark:** Share a general idea of pricing based on those examples. 
+*Why this works:* It helps them understand the value and anchors the price without making them uncomfortable.",
+Lead Qualification & Workflow,What is our exact definition of a Marketing Qualified Lead (MQL) vs. a Sales Qualified Lead (SQL)?,"**MQL vs. SQL Definition:**
+* **Marketing Qualified Lead (MQL):** A prospect who has shown initial interest (e.g., filled out a form, engaged with a campaign/content) but has not yet been vetted by sales.
+* **Sales Qualified Lead (SQL):** A serious prospect who has been contacted by a Sales Rep, has undergone full **BANT analysis**, and is confirmed to have a genuine need, decision-making power, budget, and timeline.",
+"Scripts, Objections, & Pricing",What is our 30-second elevator pitch? (Please provide the exact script),"Our pitch is frequently updated based on lead responses, but the current baseline script is:
+
+> *""Hi [Name], this is [Your Name]. I’ll just take 20 seconds of your time, and you can tell me if this is relevant to you or not. I was actually going through your company’s website and saw you are in the [Industry] space. We are currently speaking with a similar company like yours, [Name of a similar client], who were facing challenges with [Mention 2 challenges]. We helped them resolve these by [Mention 2 solutions]. I just wanted to know, are you also facing similar challenges?""*
+
+**Next Steps:** Let them answer, then transition into a discussion about the major pain points of their industry and the current tools they use.",
+"Scripts, Objections, & Pricing","What are the top 3 most common objections clients give us, and exactly how should a rep respond to each?","**1. ""We already use another software.""**
+* **Reply Strategy:** Do not back down. Use this to find gaps. Ask them what specific modules they operate, how much they are paying, how many users they have, and if they are still forced to do any manual work outside the system. Use their current challenges to create a need for our solution.
+
+**2. ""We are not interested.""**
+* **Reply Strategy:** Gently uncover the *real* reason. Ask them why or what the specific roadblock is. If it is budget or timing, consult with them accordingly and set a task to keep in touch for the future.
+
+**3. ""We don't have any challenges right now.""**
+* **Reply Strategy:** Ask them how they are currently managing their daily operations. Listen closely to find hidden gaps. Paint a bigger picture: Explain that as their business scales and grows, their current setup will break, and they will need a more centralized platform to handle the volume.",
+"Scripts, Objections, & Pricing","Who are our top 3 main competitors, and what is our specific advantage over each of them","We face two different types of competitors: Technology Competitors (the software) and Vendor/Partner Competitors (other implementation agencies).
+
+**Technology Competitors (The Platforms):**
+* **Odoo vs. The Rest:** * *SAP:* Expensive, complex, built only for massive enterprises.
+  * *Zoho:* Good for SMBs, but lacks depth in complex manufacturing and operations.
+  * *Tally:* Purely accounting-focused; not a full business suite.
+* **Salesforce vs. The Rest:**
+  * *Microsoft Dynamics:* High licensing costs and locks clients into a heavy Microsoft ecosystem.
+  * *HubSpot:* Great for marketing, but limited for complex enterprise sales.
+  * *Zoho CRM:* Cheaper, but lacks enterprise-grade depth, scale, and high-level integrations.
+
+**Vendor / Partner Competitors (Implementation Agencies):**
+* **Odoo Gold Partners:** Brainvire Infotech, Cybrosys Technologies, Serpent Consulting Services, K-Solves. (Note: CSL is a Silver Partner).
+* **Salesforce Summit Partners:** Deloitte Digital India, Accenture, Infosys.
+
+**Our Specific Advantage Over All of Them:**
+1. Best Value Pricing.
+2. Best Quality of implementation.
+3. Proven Cloud Expertise.
+4. Highly Tailored & Industry-Specific Solutions.",
+"Scripts, Objections, & Pricing",What is the exact script or framework we use to follow up on a sent proposal that the client hasn't responded to?,"We do not use a generic follow-up script. Instead, we use a proactive framework:
+1. **Pre-Proposal Validation (The Rule):** We never send a proposal blind. Before sending it, we get the client on a validation call to discuss the SoW, timeline, and commercials together.
+2. **The Follow-Up Call:** If they go quiet after receiving the proposal, we call them directly to discuss exactly *why* the decision is pending. 
+3. **Value Add:** If they are stuck deciding, we follow up by sharing industry/technology insights or comparison decks to help them make their decision.",
+"Scripts, Objections, & Pricing","When a prospect answers a cold call and immediately says, ""I'm busy, just send me an email,"" exactly what should the rep say to keep them on the phone?","**Reply Script:** *""I can definitely send that over. Just so I make sure I am sending you the right information, what specifically would you want to see in the deck? What are the key requirements or challenges you're facing right now that I should highlight?""*
+
+*Why this works:* It forces them to answer a specific business question, which naturally keeps the conversation going and provides you with qualification data.",
+"Scripts, Objections, & Pricing","How many times do we follow up with an unresponsive prospect before officially sending a ""break-up"" email, and what does that break-up email say?","We do not have a set number of follow-ups. We follow up continuously until we get a definitive ""Yes"" or ""No."" 
+
+If they finally say ""No,"" we must ask for the specific reason. 
+
+**The Break-Up Email Anatomy:**
+If communication completely stops or the deal is officially lost, we send a final break-up email that includes:
+1. **Recap:** A brief summary of the last conversation or pain points discussed.
+2. **Value Drop (If lost to a competitor):** If we know they chose another software, attach a comparison deck highlighting why our solution holds long-term value.
+3. **Future Engagement:** Keep the door open. Let them know we are available for future engagements if their new solution doesn't scale as expected.",
+"Scripts, Objections, & Pricing",Where can reps find the most up-to-date pricing sheet or calculator?,"Pricing documentation depends entirely on the vertical the sales rep is handling:
+* **B2B, AMC, and MSP Verticals:** Reps can find fixed rate cards and pre-defined packages inside their respective vertical's official Pitch Decks (PPTs).
+* **B2C Vertical:** There is no standard pricing sheet. Pricing is highly dependent on the Statement of Work (SoW). Reps must consult their manager for price discussions.",
+Tool Stack & Access,How does a new sales rep request access to the CRM and email outreach tools?,"To get access to the CRM and all necessary outreach tools, a new sales rep must first reach out directly to their reporting manager. The manager will initiate the formal access request and setup process.",
+Tool Stack & Access,What tools do we use daily and how can we learn them ,"Our daily sales tech stack consists of the following core tools:
+* **LinkedIn Sales Navigator:** Used for account research and gathering deep insights about target companies and decision-makers.
+* **Apollo.io:** Used for data sourcing (finding accurate email addresses and phone numbers of new clients).
+* **Ziwo:** Our dedicated dialer used for making international calls.
+* **WhatsApp:** Used for quick, direct, and multi-channel follow-ups with prospects.
+* **Claude (AI):** Used to help draft personalized emails, long WhatsApp messages, and refine outreach copy.",
+Tool Stack & Access,What are the exact steps to log a phone call or meeting in the CRM?,"To maintain CRM hygiene, every call and meeting must be logged using these exact steps:
+1. Open the **CRM**.
+2. Open the specific **Lead** from your pipeline.
+3. Navigate to the **Chatter** section on the lead record.
+4. Click on **Log note**.
+5. Type out a clear explanation and summary of the call or meeting (including next steps).
+6. Click **Log** to save the record.",
+Tool Stack & Access,Where do reps go to find the official company pitch decks and brochures?,"Instead of a single global folder, every sales rep maintains their own centralized document/folder containing pitch decks tailored specifically to their assigned industry and region. 
+* **Process for New Reps:** You will receive base decks for your vertical. If you need to modify your pitch deck to better suit a specific client or scenario, you must get the revised deck **approved by your manager** before pitching it to the client.",
+Tool Stack & Access,"What is the exact name of the CRM we use (e.g., Odoo CRM, Salesforce)?","We use a highly customized, in-house CRM that is built on the **Odoo** platform (often referred to internally as CSL Force).",
+Targets & Expectations,"What are the daily/weekly activity targets (e.g., number of cold calls, emails sent, demos booked)?","ur daily and weekly activity targets are broken down into three main categories:
+
+* **Cold Calls:** 80 calls per day (400 calls per week).
+* **Emails Sent:** 50 emails per day (250 emails per week).
+   * *Tactic:* Always personalize the first line of every email. Keep it relevant and crisp. You must track your open and reply rates weekly.
+* **Demos / Meetings Booked:** 4 meetings per week. 
+   * *Important Note:* This is our primary KRA (Key Responsibility Area). Everything else feeds this number. If you are hitting your call and email volume but not booking meetings, your *messaging* needs work, not your volume.",
+Targets & Expectations,What is the average sales cycle length (in days/weeks) from the first cold call to a closed-won deal?,"While the exact length depends on various factors (like region, client urgency, specific needs, authority layers, and timeline), **the average sales cycle takes 1 to 1.5 months.**
+
+The standard cycle progresses through these stages:
+1. **Warm-Up:** Engaging the lead through outreach channels (Email, LinkedIn, WhatsApp).
+2. **Initial Call:** Connecting to understand their current setup, challenges, and baseline requirements.
+3. **Discovery Meeting:** Diving deeper into their specific processes and pain points.
+4. **Product Demo:** Arranging a tailored demonstration based on their needs.
+5. **SOW & Proposal:** Finalizing the Scope of Work and sharing detailed cost estimations.
+6. **Follow-Up & Negotiation:** Consistent follow-ups, proposal review discussions, and addressing client concerns.
+7. **Closing:** The client signs the proposal, and the deal is Closed-Won.",
+Targets & Expectations,"If a rep realizes they are going to miss their quota for the month, what exact steps should they take and who should they speak with?","If you are at risk of missing your monthly quota, you must immediately shift focus to aggressive pipeline management:
+
+1. **Immediate Pipeline Follow-Up:** Reach out to all clients currently sitting in your active pipeline. 
+2. **Identify Blockers:** Uncover the exact concerns or reasons for any delay in them reviewing the quotation.
+3. **Push for a Review Meeting:** Do not just wait for an email reply. Request a live discussion or proposal review meeting so you can walk them through the details, answer questions, and clear blockers directly.
+4. **Target Decision Makers:** Bypass lower-level contacts if the deal is stalled and connect directly with the actual decision-makers and influencers involved in the buying process.",
+Targets & Expectations,When and how are sales commissions paid out?,,
+Communication,What is our expected response time (SLA) for replying to a prospect's email or missed call? ,"**Response Time (SLA) for Prospects:**
+* **Emails / Messages:** Reps are expected to reply within 10 to 15 minutes.
+* **Missed Calls:** If a prospect reaches out via phone and leaves a message or missed call, the rep must call them back immediately.",
+Communication,"What is the proper etiquette for internal communication? (e.g., When should a rep use Slack/Teams vs. formal email vs. calling a manager?)","**Internal Communication Etiquette:**
+* **Standard Daily Communication:** Use Google Chats or Google Spaces for all standard internal messaging, questions, and updates.
+* **Urgent Issues / Escalations:** If the matter is highly time-sensitive or an urgent escalation, bypass chat and call the person directly.",
+Communication,"Are there any specific words, phrases, or promises that are strictly ""banned"" or highly discouraged when speaking to prospects? 
+","**""Banned"" Phrases & Discouraged Behaviors:**
+When speaking with prospects, reps must strictly avoid the following phrases and behaviors:
+* **Unverified Guarantees:** Never say, *""We can definitely do that""* or *""This will 100% solve your problem""* without verifying with the internal/technical team first.
+* **Cheapening the Brand:** Avoid using phrases like *""Best solution""* or *""Cheapest solution.""*
+* **Badmouthing Competitors:** Never demean a competitor (e.g., *""[Competitor] is terrible because...""*). It shows low values and damages our professional image.
+* **Overpromising Timelines:** Never promise a delivery timeline that is difficult to meet just to win the deal; missing deadlines severely hampers our company image.
+* **Over-Following Up:** Do not spam a prospect before a scheduled meeting. Stick to the rule of two: Send one reminder 24 hours before, and a final reminder 1 hour before the meeting time.",
+Communication,"How exactly should a rep communicate a delay, a bug, or bad news to a client without ruining the relationship or losing the deal? ","**How to Communicate Bad News, Delays, or Bugs:**
+If a rep needs to deliver bad news to a client, they must never deflect blame. Use the following framework:
+1. **Acknowledge the Issue Directly:** Clients respect accountability. Start with transparency. 
+   * *Script:* ""We've hit an issue that I want to be completely transparent with you about.""
+2. **Reassure and Provide a Solution:** Reassure the client that the relationship is valued and immediately present the action plan to fix it.
+   * *Script:* ""We're fully committed to making this right. Here is our exact plan to resolve it...""",
+KRA & KPIs," Aside from total revenue closed, what are the top 3 most important KPIs a sales rep is graded on?","Apart from revenue closed, a sales representative is graded on the following key KPIs:
+* **Daily Calls:** Target of up to 100 calls per working day.
+* **Opportunities Generated:** Adding a minimum of 10 new opportunities to the pipeline per week.
+* **Meetings & Conversions:** Booking a minimum of 4 meetings per week, with an expectation of at least 1 closed-won deal per month.",
+KRA & KPIs,What is our expected conversion rate from SQL (Opportunity) to a Closed-Won deal?,The expected conversion rate from an SQL (Opportunity) to a Closed-Won deal is approximately **10% to 20% on a monthly basis**.,
+KRA & KPIs,"How do we define and measure ""CRM Hygiene""? Are there penalties or warnings if a rep fails to keep their deals and notes updated?**","**Definition of CRM Hygiene:**
+Maintaining accurate, up-to-date, and properly documented records for every lead in the CRM (CSL Force). Every lead must reflect its current, real-time status.
+
+**Measurement & Requirements:**
+* **Proof of Communication:** Relevant screenshots (Email or WhatsApp communication with the client) MUST be attached to the CRM record for tracking and validation.
+* **Accurate Pipeline Stages:** Leads must be moved through the correct stages exactly as follows:
+   * *Qualified:* When proper BANT criteria are confirmed.
+   * *Quoting:* After an estimation is prepared AND approved by the reporting manager.
+   * *Contract Signature:* When the estimation is shared and contract processing is underway.
+   * *Closed Won:* Once the contract is signed and the kickoff meeting is completed.
+   * *Follow-up / Lost:* If the client is not interested (moved to monthly follow-up) or marked as officially lost.
+
+**Penalties:**
+Failure to maintain proper CRM hygiene will result in negative marking on performance reviews and direct formal feedback from the reporting manager.",
+KRA & KPIs,"what does the expected ""ramp-up"" timeline look like for a brand new rep? (e.g., What should they be achieving in Month 1 vs. Month 3?)","**Month 1 Expectations (Learning & Pipeline Building):**
+* Focus on fully understanding the sales process and meeting baseline KRAs.
+* Conduct qualified meetings.
+* Add at least 10 opportunities per week to actively build the pipeline.
+* Maintain strict CRM hygiene and activity tracking.
+* Demonstrate professional behavior and actively implement feedback from the reporting manager.    **Month 3 Expectations (Consistency & Closing):**
+* Consistently hit all KPI targets without fail.
+* Maintain a steady pipeline with regular, reliable opportunity additions.
+* Achieve all formal probation targets as defined by the organization.
+* Show clear improvement based on previous manager feedback and take strong, independent ownership of daily tasks.",
+KRA & KPIs,What does an ideal daily schedule or time-blocking structure look like for a top-performing rep to hit all their daily activity KPIs?,"While specific outreach timing depends on how efficiently a rep personalizes their emails, the ideal daily flow is structured by priority:
+
+1. **Morning Routine (CRM & Inbox):** First thing in the morning, log into CSL Force. Review the current pipeline, check who needs follow-ups today, and plan the exact call list for the day.
+2. **Clear the Queues:** Check LinkedIn notifications and reply to any pending messages or emails immediately.
+3. **Urgent Tasks:** Prioritize and complete any urgent/important administrative tasks or pending action items within a planned time block.
+4. **Outreach Block:** Dedicate the core hours of the day to daily outreach targets. 
+   * *Pro-Tip:* Focus your heaviest time blocks on the channels where you receive the maximum response rate (which is usually the phone/calls).
+
+***",
+KRA & KPIs,What are the specific KRAs (core responsibilities) for a sales rep outside of just selling?,"Beyond simply selling and hitting quota, a sales rep's core Key Responsibility Areas (KRAs) include:
+* Maintaining pristine CRM hygiene (accurate updates and documentation).
+* Actively gathering and reporting client feedback.
+* Attending training sessions and continuously upskilling.
+* Coordinating smoothly with internal technical and delivery teams.
+* Sharing detailed meeting notes and handling post-meeting follow-ups.
+* Maintaining highly professional communication with clients at all times.
+* Acting on manager feedback quickly.
+* Supporting team members when needed.
+* Bringing new ideas and sales strategies to the table.
+* Conducting continuous competitor analysis to stay ahead of the market.",
+Sales Best Practices,What is the maaximum discount a sales rep can give without asking for manager approval?,"As a general rule, discounts should only be offered after prior approval from the manager, as estimations are already reviewed and approved at that level. However, a sales rep does have a discretionary margin of up to an **additional 5% discount**, depending on the overall project cost. Anything beyond that 5% must be discussed with the reporting manager before sharing it with the client.",
+Sales Best Practices,"If a client demands a 15% discount, what is the exact approval workflow the rep must follow?","If a client demands a 15% discount (or anything above the 5% discretionary margin), the rep must follow this exact workflow:
+1. **Do not agree on the call:** Acknowledge the request but do not promise the discount.
+2. **Escalate:** Inform and discuss the specific request with your reporting manager.
+3. **Communicate:** Only after receiving *explicit approval* from the manager is the rep allowed to officially offer the discounted pricing to the client.",
+Sales Best Practices,"If a client asks a highly technical question the rep cannot answer, who exactly should they escalate it to?","Never guess or make up an answer. If a client asks a highly technical question during a meeting, the rep should immediately direct it to the **Technical Team or Functional Consultant** present on the call. Politely pass the floor by requesting the technical expert to address and clarify the query directly for the client. *(Note: If an expert is not on the call, note the question and promise to follow up after consulting the tech team).*",
+Sales Best Practices,What is the single biggest mistake you see new sales reps make during their first 30 days on the floor?,**Staying silent.** The single biggest mistake new reps make is not asking questions when they have doubts. Failing to discuss uncertainties with their manager leads to unnecessary confusion and completely avoidable mistakes.,
+Sales Best Practices,"How do we revive a ""stalled"" deal—an opportunity where the client was highly interested but suddenly went dark for weeks?","Do not send generic ""just checking in"" follow-ups. To revive a stalled deal, use the following tactics:
+* **Lead with New Value:** Re-engage by sharing something useful (e.g., new industry insights or a relevant case study) that addresses their key pain points.
+* **Reassess BANT:** Check if their priorities, timeline, or budget shifted while they were dark.
+* **Switch Channels:** If they are ignoring emails, try reaching out via LinkedIn or WhatsApp.
+* **Check Internal Gaps:** Ensure the stall isn't our fault (e.g., did we leave pricing unclear? Are we missing the actual decision-maker?).
+* **Create Soft Urgency / Break-up:** Give them a gentle reason to act now. If they remain unresponsive, send a polite ""break-up"" message to close the loop and force a definitive answer.",
+Sales Best Practices,"When scheduling the Pre-Sales tech team for a demo, what exact information MUST be included in the calendar invite notes so they are prepared?
+
+","To ensure the Pre-Sales tech team is fully prepared for a demo, the following must happen:
+1. **Internal Briefing:** Full BANT details (Budget, Authority, Need, Timeline) and all relevant context must be shared in the internal group chat beforehand.
+2. **Standardized Title:** The calendar invite must have a clear, standardized meeting title. *(Format Example: ""Discovery Call with [Company Name] X CSL"")*.
+3. **Meeting Notes:** All relevant details and the core requirements to be discussed should be included directly in the invite notes.",
+Sales Onboarding QA,What are the absolute most important things a new rep must accomplish or set up in their first 48 hours?,"During your first 48 hours, your primary goal is to get your systems online and understand your targets. You must:
+1. **Get Access:** Secure all login credentials for Email, LinkedIn, your Calling Number, CSLforce (CRM), and any other outreach tools.
+2. **Understand Targets:** Get fully aligned with your KRAs (Key Responsibility Areas) and KPIs.
+3. **Know Your Market:** Understand your assigned Vertical, Target Audience, and Region.
+4. **Learn the Flow:** Understand the exact process hand-offs between Sales and Pre-Sales.
+5. **Gather Collateral:** Ensure you have access to all relatable pitch materials, including Vertical PPTs and call scripts.",
+Sales Onboarding QA,"""I really wish I knew [BLANK] on my first day."" (Please fill in the blank and explain).","""I really wish I knew that **good research on a client's website before calling them** makes a massive difference."" 
+* *Explanation:* Blind cold calling is much harder. Taking just a few minutes to research a prospect's website allows you to have a highly relevant, effective, and tailored conversation from the very first second.",
+Sales Onboarding QA,"If my headset breaks, my email gets locked, or I can't log into the CRM, who is the exact person (or IT channel) I need to message to get it fixed instantly?","**Escalation Path:**
+1. Reach out to your **Reporting Manager** first.
+2. If the issue cannot be resolved by your manager, escalate it immediately to **HR**.",
+Sales Onboarding QA,Who are the key people or department heads that a new sales rep should go out of their way to introduce themselves to in week one?,"In your first week, prioritize introducing yourself formally to the **HR Department** and your direct **Reporting Manager**. *(Note: You will also need to build relationships with cross-functional teams as you ramp up).*",
+Sales Onboarding QA,"What are the unwritten rules of the sales floor? (e.g., Rules about taking breaks, claiming inbound leads, office noise, etc.)","1. **Break Policy:** We are only allowed a single 15-minute break in the evening, and it must be approved by the manager. No other long breaks are permitted during core working hours.
+2. **Confidentiality:** We are strictly NOT allowed to share commercials, pricing, or rate cards with any of our Tech/Pre-Sales reps. Keep commercial discussions within the sales domain.",
+Sales Onboarding QA,"What is the most confusing part of our company structure or product line for new hires, and how do you easily explain it to them?","The most frequent trap new hires fall into is **overpromising timelines**, specifically regarding Estimation deliverables. 
+* *The Problem:* Reps will say on a meeting, ""We will share the next steps/estimation in 2 or 3 days,"" but we frequently fail to meet that tight deadline. The client then has to chase us, which severely damages our professional image.
+* *The Rule:* Only promise timelines you can comfortably and easily meet. Do not say ""2 days"" just to sound good on the call.",
+Sales Onboarding QA,What can be the most important step after sending out proposals?,"A strict, frequent follow-up cadence is vital after a proposal is sent. The most important step is to hold a **validation call** with the client. Even if they are experiencing budget issues or adding new requirements, you must get them on a call to consult with them, understand their real situation, and clear up all doubts directly.",
+Sales Onboarding QA,How many calls/emails/meetings am I expected to do per day or week?,"Your baseline activity targets are:
+* **Cold Calls:** 80 per day (400 per week)
+* **Emails:** 50 per day (250 per week)
+* **Meetings Booked:** 3 to 4 per week",
+Sales Onboarding QA,How frequently do we need to update CRM?,"**Instantly.** CRM hygiene is non-negotiable. The golden rule of the sales floor is: *""If it's not logged in CSL Force, it doesn't exist.""* Every interaction, call, and status change must be logged into the CRM immediately after it happens.",
+Sales Onboarding QA,Who do I go to when I'm stuck and who are the key people I need to know internally?,"If you are ever stuck on a deal or a process, your first point of contact is always your **Reporting Manager**.
+To be successful, you must build strong internal relationships with the following departments:
+* Pre-Sales Team
+* Delivery Team
+* Accounts Team
+* Digital Marketing Team
+* HR",

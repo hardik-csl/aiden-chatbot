@@ -1,0 +1,93 @@
+# Cloud Science Labs - Services
+
+## 1. Salesforce Services
+
+CSL provides comprehensive Salesforce CRM solutions including:
+- Salesforce CRM implementations and customizations
+- Sales Cloud, Service Cloud, Marketing Cloud setup
+- Salesforce automation and workflow optimization
+- Custom Salesforce application development
+- Salesforce integration with third-party systems
+- Salesforce Lightning migration
+- Salesforce training and support
+- Salesforce health checks and optimization
+
+Service Page: https://www.cloudsciencelabs.com/salesforce-services
+
+## 2. DevOps Consulting Services
+
+CSL offers end-to-end DevOps consulting including:
+- CI/CD pipeline design and implementation
+- Infrastructure as Code (IaC) with Terraform, CloudFormation
+- Container orchestration with Docker and Kubernetes
+- Cloud deployment strategies (AWS, Azure, GCP)
+- DevOps automation and toolchain setup
+- Monitoring and observability solutions
+- DevSecOps implementation
+- Release management and deployment automation
+
+Service Page: https://www.cloudsciencelabs.com/devops-consulting-services
+
+## 3. MuleSoft Services
+
+CSL delivers enterprise integration solutions including:
+- API-led connectivity and integration architecture
+- MuleSoft Anypoint Platform implementation
+- Enterprise connectivity and automation solutions
+- API design, development, and management
+- System integration (SAP, Salesforce, databases)
+- MuleSoft CloudHub deployment
+- Integration strategy and consulting
+- MuleSoft training and support
+
+Service Page: https://www.cloudsciencelabs.com/mulesoft-services
+
+## 4. Snowflake Data Platform
+
+CSL provides Snowflake data solutions including:
+- Snowflake data warehouse implementation
+- Data migration to Snowflake
+- Data pipeline design and automation
+- Data analytics and business intelligence
+- Snowflake performance optimization
+- Data governance and security
+
+## 5. Amazon Connect Solutions
+
+CSL offers Amazon Connect solutions including:
+- Contact center setup and configuration
+- IVR (Interactive Voice Response) design
+- Call routing and queue management
+- Amazon Connect integration with CRM systems
+- Real-time and historical analytics
+- Agent workspace customization
+
+## 6. Google Cloud Services
+
+CSL provides Google Cloud solutions including:
+- Google Cloud Platform (GCP) migration
+- Google Workspace implementation
+- BigQuery data analytics
+- Cloud infrastructure setup
+- Serverless application deployment
+- Google Cloud security and compliance
+
+## 7. ERP & CRM Solutions
+
+CSL delivers tailored ERP and CRM solutions including:
+- ERP system selection and implementation
+- CRM platform customization
+- Business process optimization
+- System integration and data migration
+- Custom module development
+- Training and change management
+
+## 8. Cloud Architecture & Digital Transformation
+
+CSL provides digital transformation services including:
+- Cloud architecture design and review
+- Cloud migration strategy and execution
+- Scalable and agile implementations
+- Microservices architecture design
+- Legacy system modernization
+- Digital transformation roadmap and consulting

@@ -1,0 +1,33 @@
+{
+    'name': 'OpenAI Chat - ChatGPT Style',
+    'version': '17.0.1.0.0',
+    'category': 'Productivity',
+    'summary': 'Full-screen AI Chat interface with sidebar tabs',
+    'author': 'Mohd Sohail',
+    'depends': ['base', 'web', 'project'],
+    'external_dependencies': {
+        'python': [
+            'openai',
+            'langchain',
+            'langgraph',
+            'langchain-groq',
+            'chromadb',
+            'pypdf',
+            'sentence-transformers'
+        ],
+    },
+    'data': [
+        'security/ir.model.access.csv',
+        'security/ai_chat_security.xml',
+        'views/res_config_settings_views.xml',
+        'views/ai_chat_menus.xml',
+    ],
+    'assets': {
+    'web.assets_backend': [
+        'odoo_openai_chat/static/src/components/**/*',
+    ],
+},
+    'installable': True,
+    'application': True,
+    'license': 'LGPL-3',
+}

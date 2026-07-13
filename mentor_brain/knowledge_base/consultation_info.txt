@@ -1,0 +1,52 @@
+# Cloud Science Labs - Consultation Information
+
+## Free Consultation
+
+CSL offers free initial consultations with our technical experts to understand your business needs and recommend the best solutions.
+
+## Available Consultation Types
+
+1. Salesforce Consultation
+   - CRM implementation planning
+   - Salesforce optimization review
+   - Integration strategy
+
+2. DevOps Consultation
+   - CI/CD pipeline assessment
+   - Infrastructure review
+   - DevOps maturity assessment
+
+3. MuleSoft Consultation
+   - Integration architecture review
+   - API strategy planning
+   - MuleSoft implementation planning
+
+4. ERP & CRM Consultation
+   - System selection guidance
+   - Business process analysis
+   - Implementation roadmap
+
+5. Cloud Solutions Consultation
+   - Cloud migration assessment
+   - Architecture review
+   - Cost optimization analysis
+
+6. General IT Consultation
+   - Digital transformation strategy
+   - Technology roadmap
+   - IT infrastructure review
+
+## Consultation Process
+
+1. User provides their details (name, email, service type)
+2. User selects preferred date, time, and timezone
+3. Availability is checked in the calendar
+4. Meeting is confirmed and calendar invite is sent
+5. Confirmation email is sent to the user
+6. CSL expert joins the meeting at scheduled time
+
+## Working Hours
+
+- Consultations are flexible based on user booking
+- Available across multiple time zones
+- Expert availability is checked in real-time

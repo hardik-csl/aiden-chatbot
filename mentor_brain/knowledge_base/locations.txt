@@ -1,0 +1,83 @@
+# Cloud Science Labs - Global Office Locations
+
+CSL has a global presence with offices in multiple countries, providing localized support with a global perspective.
+Operating in 25+ countries worldwide.
+Personalized approach to every client regardless of location.
+Flexible consultation scheduling based on client timezone.
+
+---
+
+## CSL India Office — Greater Noida
+
+Company: Cloud Science Labs (CSL)
+Location: Greater Noida, India
+Region: South Asia
+Phone: (+91)-79-997-44632
+Email: info@cloudsciencelabs.com
+Services: Development center, technical support, consulting
+This is one of CSL's two India offices providing full development and consulting services.
+
+---
+
+## CSL India Office — Nagpur
+
+Company: Cloud Science Labs (CSL)
+Location: Nagpur, India
+Region: South Asia
+Email: info@cloudsciencelabs.com
+Services: Development and delivery center
+This is CSL's second India office focused on development and delivery.
+
+---
+
+## CSL UAE Office — United Arab Emirates
+
+Company: Cloud Science Labs (CSL)
+Location: United Arab Emirates (UAE)
+Region: Middle East
+Phone: (+971)-55-783-6619
+Phone (Alt): (+971)-52-826-5130
+Email: info@cloudsciencelabs.com
+Services: Full-service IT consulting, Salesforce, DevOps, Cloud solutions
+CSL's UAE office serves Middle East clients with comprehensive IT services.
+
+---
+
+## CSL USA Office — United States of America
+
+Company: Cloud Science Labs (CSL)
+Location: United States of America
+Region: North America
+Email: info@cloudsciencelabs.com
+Services: Client engagement, consulting, project delivery
+CSL's USA office serves North American clients.
+
+---
+
+## CSL Ireland Office
+
+Company: Cloud Science Labs (CSL)
+Location: Ireland
+Region: Europe
+Email: info@cloudsciencelabs.com
+Services: European client support, consulting
+
+---
+
+## CSL Belgium Office
+
+Company: Cloud Science Labs (CSL)
+Location: Belgium
+Region: Europe
+Email: info@cloudsciencelabs.com
+Services: European operations, consulting
+
+---
+
+## CSL South Africa Office
+
+Company: Cloud Science Labs (CSL)
+Location: South Africa
+Region: Africa
+Email: info@cloudsciencelabs.com
+Services: African market support, consulting

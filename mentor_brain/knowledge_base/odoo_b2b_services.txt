@@ -1,0 +1,57 @@
+# ODOO B2B SERVICES — Ongoing Support & Engagement Models
+
+## 1) RESOURCE AUGMENTATION (Monthly Contract)
+
+Cloud Science Labs provides dedicated Odoo experts on monthly engagement models.
+
+### Available Resources:
+• Odoo functional consultants
+• Odoo developers
+• Odoo support engineers
+• Odoo integration specialists
+
+### Key Benefits:
+• Dedicated ERP resources on your team
+• Flexible contract models (can scale up/down)
+• Faster issue resolution
+• Continuous system improvements
+• Cost-effective expert access
+
+---
+
+## 2) MSP / AMC (Managed Services Package / Annual Maintenance Contract)
+
+Fixed support hours provided monthly.
+
+### Services Included:
+• System monitoring and maintenance
+• Bug fixes and troubleshooting
+• Performance optimization
+• Minor customization and configuration
+• User support and guidance
+• System health checks
+• Proactive issue detection
+
+### Key Benefits:
+• Predictable support costs (fixed monthly/annual)
+• Proactive system monitoring (24/7 or business hours)
+• Faster technical resolution
+• Continuous system stability
+• No need for in-house Odoo expertise
+• Peace of mind with SLA guarantees
+
+---
+
+## Choosing Between Resource Augmentation & MSP
+
+**Resource Augmentation** → For organizations needing:
+• Dedicated team members
+• Ongoing development work
+• Complex customizations
+• Regular system enhancements
+
+**MSP/AMC** → For organizations needing:
+• Predictable support costs
+• Minimal hands-on maintenance
+• Quick issue resolution
+• Stability and uptime assurance

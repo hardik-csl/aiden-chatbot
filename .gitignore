@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual environments
+**/venv/
+**/.venv/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+*.pid
+
+# Build
+build/
+dist/
+*.egg-info/
+
+# Test
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Chroma vector databases
+**/chroma_db/
+**/chroma_db_sales/
+
+# SQLite
+*.sqlite
+*.sqlite3
+*.db
+
+# Hugging Face / Torch caches
+.cache/
+.huggingface/
+.torch/
+
+# Model files
+*.gguf
+*.safetensors
+*.bin
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,121 @@
+
+# GENERAL HR & ONBOARDING POLICIES
+
+## 1. Onboarding & Required Documents
+[cite_start]At the time of joining, it is strictly mandatory for all new hires to submit the following documents[cite: 2141]:
+* [cite_start]Copy of Passport / Address Proof [cite: 2152]
+* [cite_start]Copy of PAN card [cite: 2153]
+* [cite_start]Copy of Educational Certificates [cite: 2154]
+* [cite_start]Last drawn pay slips of three months [cite: 2155]
+* [cite_start]Service Certificates from previous employer(s) and/or relieving letter from the last company [cite: 2156]
+* [cite_start]Form 16 from the last employer [cite: 2157]
+* [cite_start]Three color passport photographs (Self) [cite: 2158]
+
+[cite_start]*Note: Falsification or manipulation in background verification or employment applications will result in immediate termination.* [cite: 2343, 2351]
+
+---
+
+## 2. Probation, Notice Period, & Leaves
+* [cite_start]**Probation Period:** The standard probation period is **3 months**[cite: 2222].
+* [cite_start]**Notice Period:** The standard notice period is **3 months**[cite: 2140]. [cite_start]The company reserves the right to extend this notice period up to an additional three months based on the employee's seniority level or project dependency[cite: 2326, 2327].
+* [cite_start]**Leave Policy Restriction:** During both the probation period (3 months) and the notice period (3 months), employees are **not eligible** to take Company leaves[cite: 2222].
+
+---
+
+## 3. Resignation & Absconding Policy
+* [cite_start]**Proper Resignation:** Employees are liable to properly inform HR or their reporting manager when deciding to resign[cite: 2219]. 
+* [cite_start]**Absconding:** Uninformed absence from work will classify the individual as an absconding employee[cite: 2220]. [cite_start]If an employee fails to properly resign and serve the notice period, **no relieving letter will be issued**[cite: 2221].
+* [cite_start]**Job Abandonment:** Absence from work for a consecutive period of **five days** without prior approval (including an overstay of leave) is treated as abandonment of services and subject to immediate termination[cite: 2354].
+
+---
+
+## 4. Performance Reviews & Salary Progression
+* [cite_start]Employees must work diligently and in a professional manner[cite: 2233].
+* [cite_start]The first annual performance review is conducted at the completion of **one (1) year** of employment[cite: 2234].
+* [cite_start]Salary progression is not guaranteed; it is based on the annual performance review, company performance, financials, and current salary level[cite: 2235, 2236].
+* [cite_start]Any revised salary will be effective from the next month after the completion of the 1st year, 2nd year, etc.[cite: 2237].
+
+---
+
+## 5. Work From Home (WFH) Guidelines
+[cite_start]Working from home is a privilege, not a guarantee, and is dependent upon fulfilling strict criteria[cite: 2367, 2372]:
+1. [cite_start]**Prior Approval:** Must obtain prior agreement from the line manager[cite: 2374].
+2. **Customer-First Availability:** Employees must nominate work timings that prioritize customers first. [cite_start]They must be available and promptly reply to customers and team members via chat, call, or email during these times[cite: 2375, 2376, 2380, 2392].
+3. [cite_start]**Infrastructure:** Must have a contact telephone number, reliable internet, and a required isolated environment at home to take professional calls[cite: 2378, 2379].
+4. [cite_start]**Accountability:** If the quality of work drops or the employee cannot be reached, WFH privileges may be canceled immediately[cite: 2391].
+5. [cite_start]**Confidentiality:** Company equipment and files must be safeguarded from access by other household members or visitors[cite: 2399].
+
+---
+
+## 6. Financial Recoveries & Repayments (Leaving < 12 Months)
+If an employee voluntarily resigns or is terminated for cause within **twelve (12) months** of joining, they are liable for the following reimbursements:
+* [cite_start]**Training Costs:** Full reimbursement of any training/certification expenses incurred by the company[cite: 2306, 2307].
+* [cite_start]**Bonuses:** Full reimbursement of any joining bonus, notice pay, and relocation expenses[cite: 2328].
+* [cite_start]*Note: The company is authorized to deduct these amounts from the final compensation payout.* [cite: 2308, 2329]
+
+---
+
+## 7. Immediate Termination (Misconduct)
+[cite_start]Services can be terminated without notice for willful neglect, non-performance, negligence, or misconduct[cite: 2330]. Misconduct includes, but is not limited to:
+* [cite_start]Falsification of time, expenses, or background information[cite: 2350, 2351].
+* [cite_start]Causing damage to company property[cite: 2345].
+* [cite_start]Willful insubordination or disobedience[cite: 2347].
+* [cite_start]Engaging in outside employment or business[cite: 2348].
+* [cite_start]Engaging in illegal activities[cite: 2352].
+* [cite_start]*Penalty:* In the case of employment termination for any reason, the year-end performance incentive will **not** be processed as part of the full & final settlement[cite: 2356].
+
+---
+
+## 8. Confidentiality, IP & Non-Solicitation
+* [cite_start]**Intellectual Property (IP):** All inventions, developments, and works of authorship created within the scope of employment are the sole and exclusive property of CSL and/or its Customers[cite: 2257].
+* [cite_start]**Non-Solicitation of Customers (3 Years):** During employment and for **three (3) years** following termination, employees shall not directly or indirectly solicit employment from or offer competing services to CSL Customers[cite: 2264, 2283].
+* [cite_start]**Non-Solicitation of Employees (2 Years):** During employment and for **two (2) years** following termination, employees shall not solicit or induce any CSL employee or consultant to leave the company[cite: 2287].
+
+---
+
+## 9. General Clauses
+* [cite_start]**Retirement Age:** The official age of retirement is sixty (60) years[cite: 2402].
+* [cite_start]**Transfers:** Employees are liable for transfer, deputation, or secondment to any branch, customer location, or overseas entity[cite: 2321].
+* [cite_start]**Jurisdiction:** All employment matters and disputes are subject to the jurisdiction of the courts in New Delhi[cite: 2456].
+* [cite_start]**Harassment:** All employees must strictly comply with the Anti-Harassment Policy; non-compliance leads to disciplinary action or termination[cite: 2406, 2407].
+
+---
+
+## 10. Key Result Areas (KRAs) & Performance Expectations
+To ensure clarity in performance evaluations, employees are measured against specific KRAs. Standard performance expectations include:
+
+* **Resource Planning & Timesheet Compliance:** Ensure effective task planning, proper tracking of work hours, and timely timesheet submissions and task updates in the system.
+* **Learning and Skill Development:** Actively build the technical and functional knowledge required for your specific role.
+* **Task Execution:** Deliver assigned tasks with accuracy and strictly within the agreed timeline. Complete modules as per instructions from seniors or team leads, ensuring timely delivery and adherence to quality standards.
+* **Process and Compliance:** Maintain regular attendance and ensure proper system logins are recorded.
+
+---
+
+## 11. Company Culture & Employee Growth (Why You'll Love It Here)
+At Cloud Science Labs (CSL), we believe in fostering a collaborative and innovative work environment. Employees can look forward to:
+* **Professional Growth:** Continuous learning opportunities, hands-on mentorship, and clear career development programs.
+* **Innovative Culture:** A dynamic workplace where creativity, problem-solving, and innovation are highly encouraged.
+* **Supportive Team:** A team of passionate professionals committed to excellence and helping each other succeed.
+* **Comprehensive Benefits:** Competitive salary structures, health benefits, and performance-based incentives.
+
+---
+
+## 12. Payroll & Insurance Benefits
+* **Salary Disbursement:** Employee salaries are officially credited on the **7th of every month**.
+* **Health Insurance Provider & Coverage:** Employees are provided with health insurance through **IL TakeCare (ICICI Lombard)**. 
+* **Sum Insured:** The base coverage is **Rs. 5,00,000 per employee**. This amount is standard for everyone, regardless of designation or tenure.
+* **Dependents & Family:** The policy currently covers **ONLY the employee**. Family members or dependents are not included under this plan.
+* **Policy Terms:** Applicable terms such as co-pay, room rent limits, and waiting periods follow the standard ICICI Lombard guidelines. The policy supports both **Cashless** and **Reimbursement** claims.
+* **How to Get Your E-Card:** To receive your official insurance e-card, please share your name directly with HR and **Rakshanda**, and they will generate and provide it to you.
+* **Key Policy Exclusions (What is NOT covered):**
+  * **Cosmetic & Vision:** Lasik surgery for eyesight correction, plastic surgery, and septoplasty (unless medically necessary for treatment), cost of spectacles, contact lenses, or hearing aids.
+  * **General Care & Unproven Treatments:** Convalescence, general debility, run-down conditions, vitamins/tonics, naturopathy, and experimental/unproven treatments.
+  * **Specific Medical Conditions:** AIDS/HIV, venereal diseases, congenital external diseases/defects, and infertility/sterility treatments.
+  * **Self-Inflicted & Substance Abuse:** Intentional self-injury and treatments arising from the use of intoxicating drugs and/or alcohol.
+  * **Equipment & Charges:** Expenses on fitting of prosthesis, any device/machine replacing the function of an organ, Holter monitoring, and general admin/registration/service charges.
+  * **Other Exclusions:** Domiciliary (at-home) hospitalization, circumcision (unless necessary for treatment), and war/nuclear-related injuries.
+
+---
+
+## 13. CSL Leadership 
+* **Founder & CEO:** **Badan Singh Pundeer**. As a former Salesforce Technical Architect in Germany, he champions the company's vision of delivering high-impact CRM solutions and drives the overall technical and business strategy of Cloud Science Labs.
