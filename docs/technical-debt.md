@@ -6,19 +6,13 @@ This document catalogs technical debt, architectural discrepancies, and security
 
 ## 1. High-Risk Security Concerns
 
-### A. Hardcoded Odoo Connection Credentials
-- **Location:** [csl_aiden_voice/agent.py (Lines 13-18)](file:///home/abc/odoo-dev/odoo/custom_addons/odoo_openai_chat/csl_aiden_voice/agent.py#L13-L18)
-- **Debt:** The voice agent worker script hardcodes the Odoo URL, database name, and username/password credentials of a system user directly into the source code:
-  ```python
-  ODOO_URL = 'https://cslforce.com/'
-  ODOO_DB = 'cslforce_live'
-  ODOO_USER = 'ram@cloudsciencelabs.com'
-  ODOO_PASS = 'Secure@089'
-  ```
-- **Risk:** High. Committed credentials in source control present a major leak threat. If these credentials change, the voice agent service will crash immediately.
+### A. Hardcoded Odoo Connection Credentials (RESOLVED)
+- **Location:** [csl_aiden_voice/agent.py (Lines 13-19)](file:///home/abc/odoo-dev/odoo/custom_addons/odoo_openai_chat/csl_aiden_voice/agent.py#L13-L19)
+- **Status:** Resolved in `refactor/project-cleanup` branch.
+- **Resolution:** Refactored the voice agent script to load connection parameters `ODOO_URL`, `ODOO_DB`, `ODOO_USER`, and `ODOO_PASS` from system environment variables with safe defaults. Credentials can now be managed securely in the git-ignored local `csl_aiden_voice/.env` file.
 
 ### B. Excessive Sudo Database Access
-- **Location:** [models/ai_chat.py](file:///home/abc/odoo-dev/odoo/custom_addons/odoo_openai_chat/models/ai_chat.py) and [controllers/main.py](file:///home/abc/odoo-dev/odoo/custom_addons/odoo_openai_chat/controllers/main.py)
+- **Location:** [models/ai_chat.py](file:///home/abc/odoo-dev/odoo/custom_addons/odoo_openai_chat/models/ai_chat.py)
 - **Debt:** Sudo bypasses (`.sudo()`) are utilized to retrieve or update onboarding tracks and write message logs. 
 - **Risk:** Medium. While convenient during local sandbox testing, using `sudo()` in production bypasses Odoo's built-in row-level security and ACL checks, opening paths for privilege escalation.
 
@@ -38,10 +32,9 @@ This document catalogs technical debt, architectural discrepancies, and security
 
 ## 3. Unused & Redundant Code
 
-### A. Unused HTTP Stream Route
-- **Location:** [controllers/main.py](file:///home/abc/odoo-dev/odoo/custom_addons/odoo_openai_chat/controllers/main.py)
-- **Debt:** The controller exposes the `/api/ai/stream` HTTP POST endpoint, which streams words over plain text connections. However, both the voice agent (`agent.py` uses XML-RPC) and the OWL frontend client (`ai_chat_view.js` calls ORM methods via JSON-RPC) completely bypass this HTTP route.
-- **Impact:** Redundant endpoint that increases the attack surface of the Odoo server.
+### A. Unused HTTP Stream Route (RESOLVED)
+- **Status:** Resolved in `refactor/project-cleanup` branch.
+- **Resolution:** Deleted the dead code controller file `controllers/main.py` and removed the controllers package import from the module's initialization to minimize ERP server exposure.
 
 ---
 

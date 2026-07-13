@@ -7,16 +7,12 @@ This document maps out the file layout and structure of the `odoo_openai_chat` m
 ## 1. Directory Tree
 ```text
 odoo_openai_chat/
-├── __init__.py                  # Registers controllers and models folders
+├── __init__.py                  # Registers models folder
 ├── __manifest__.py              # Odoo manifest defining metadata and assets
 ├── requirements.txt             # Main dependencies list
 ├── lib.txt                      # Detailed environment freeze packages list
 ├── README.md                    # Main user documentation
 ├── PRODUCTION_HANDOFF.md        # Deployment security recommendations
-│
-├── controllers/
-│   ├── __init__.py
-│   └── main.py                  # Defines the /api/ai/stream HTTP stream route
 │
 ├── models/
 │   ├── __init__.py
@@ -71,7 +67,7 @@ odoo_openai_chat/
 
 ## 2. Component Design Subdivisions
 The code is designed with separation of concerns:
-1. **Odoo Layer:** Standard Odoo pattern (`models`, `views`, `controllers`, `security`). It exposes Odoo backend logic and OWL components.
+1. **Odoo Layer:** Standard Odoo pattern (`models`, `views`, `security`). It exposes Odoo backend logic and OWL components.
 2. **OWL Frontend Layer (`static/src/components`):** A frontend SPA (Single Page Application) that communicates with Odoo models and connects to LiveKit WebRTC sessions.
 3. **LangGraph Processing Layer (`mentor_brain`):** Runs the core state graph and queries local document vector stores.
 4. **LiveKit Audio Pipeline Layer (`csl_aiden_voice`):** Runs the pipeline, handling audio processing and Whisper transcription.
