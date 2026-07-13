@@ -44,6 +44,17 @@ pip install openai
 2. Open `OpenAI Chat` section.
 3. Set `OpenAI API Key`.
    - Stored in system parameter: `odoo_openai.api_key`
+4. For local voice and XML-RPC integrations, configure the environment variables used by the shared config helper in [config.py](config.py):
+   - `ODOO_URL`, `ODOO_DB`, `ODOO_USER`, `ODOO_PASS`
+   - `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_URL`
+   - `OPENAI_API_KEY`
+
+## Refactor Notes
+
+Recent cleanup work focused on preserving behavior while reducing duplication:
+- shared configuration helpers now centralize environment-driven defaults;
+- repeated department/journey resolution logic in the chat model was consolidated into small helper methods;
+- the voice agent now consumes the same Odoo defaults as the backend module.
 
 ## Usage
 

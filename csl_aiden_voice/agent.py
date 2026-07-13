@@ -1,22 +1,25 @@
 import os
 import asyncio
-import logging
 import json
+import sys
 import xmlrpc.client
-from dotenv import load_dotenv
-from livekit.agents import JobContext, JobRequest, WorkerOptions, cli, llm, AutoSubscribe
+from pathlib import Path
+
+from livekit.agents import JobContext, WorkerOptions, cli, llm, AutoSubscribe
 from livekit.agents.pipeline import VoicePipelineAgent
 from livekit.plugins import openai, silero
 
-load_dotenv()
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
-# --- ODOO CONNECTION CONFIGURATION ---
-# Load from environment variables with safe dev fallbacks
-ODOO_URL = os.environ.get('ODOO_URL', 'https://cslforce.com/')
-ODOO_DB = os.environ.get('ODOO_DB', 'cslforce_live')
-ODOO_USER = os.environ.get('ODOO_USER', 'ram@cloudsciencelabs.com')
-ODOO_PASS = os.environ.get('ODOO_PASS', 'Secure@089')
-# -------------------------------------
+from config import get_odoo_connection_settings
+
+ODOO_SETTINGS = get_odoo_connection_settings()
+ODOO_URL = ODOO_SETTINGS["url"]
+ODOO_DB = ODOO_SETTINGS["db"]
+ODOO_USER = ODOO_SETTINGS["user"]
+ODOO_PASS = ODOO_SETTINGS["password"]
 
 class OdooLLMStream(llm.LLMStream):
     def __init__(self, llm_instance: "OdooLLM", chat_ctx: llm.ChatContext, session_id, text, room, odoo_models, uid):

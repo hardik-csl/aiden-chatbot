@@ -4,15 +4,11 @@ import tempfile
 import logging
 import threading
 from datetime import datetime, timedelta
-from dotenv import load_dotenv
-
-# Load environment variables BEFORE importing LangChain components
-current_dir = os.path.dirname(os.path.abspath(__file__))
-env_path = os.path.join(os.path.dirname(current_dir), 'mentor_brain', '.env')
-load_dotenv(env_path)
 
 from openai import OpenAI
 from livekit.api import AccessToken, VideoGrants
+
+from ..config import get_livekit_settings, get_openai_settings
 
 _logger = logging.getLogger(__name__)
 
@@ -62,6 +58,41 @@ class AIChatSession(models.Model):
     message_ids = fields.One2many('ai.chat.message', 'session_id', string="Messages")
     project_id = fields.Many2one('project.project', string="Related Project")
 
+    def _resolve_department_track(self, user=None):
+        """Resolve the training track for the provided user with a safe fallback."""
+        user = user or self.env.user
+        department_track = "sales_odoo"
+        try:
+            employee = user.sudo().employee_id
+            if employee and employee.department_id:
+                department_track = DEPARTMENT_MAPPING.get(employee.department_id.name, "unassigned")
+        except Exception:
+            pass
+        return department_track
+
+    def _get_or_create_journey(self, model_name, default_vals):
+        """Create a journey record once per user, tolerating concurrent creation."""
+        journey_model = self.env[model_name].sudo()
+        journey = journey_model.search([('user_id', '=', self.env.user.id)], limit=1)
+        if journey:
+            return journey
+        try:
+            with self.env.cr.savepoint():
+                return journey_model.create(default_vals)
+        except Exception:
+            return journey_model.search([('user_id', '=', self.env.user.id)], limit=1)
+
+    def _build_recent_message_history(self, session):
+        """Build the LangGraph message history from the recent chat transcript."""
+        lg_messages = []
+        recent_messages = session.message_ids.sorted(key=lambda m: m.id)[-20:]
+        for msg in recent_messages:
+            if msg.role in ['ai', 'bot']:
+                lg_messages.append(AIMessage(content=msg.content))
+            else:
+                lg_messages.append(HumanMessage(content=msg.content))
+        return lg_messages
+
     @api.model
     def search_read(self, domain=None, fields=None, offset=0, limit=None, order=None):
         """ Auto-cleanup: Deletes empty sessions older than 1 hour. """
@@ -86,14 +117,7 @@ class AIChatSession(models.Model):
         # Sales Training Check
         learning_journey = self.env['ai.learning.journey'].sudo().search([('user_id', '=', user.id)], limit=1)
         
-        department_track = "sales_odoo"  # Local Dev Fallback
-        try:
-            employee = user.employee_id
-            if employee and employee.department_id:
-                department_track = DEPARTMENT_MAPPING.get(employee.department_id.name, "unassigned")
-        except AttributeError:
-            # HR module not installed, use fallback
-            pass
+        department_track = self._resolve_department_track(user)
         
         if learning_journey and learning_journey.current_module != 'graduated' and department_track == "sales_odoo":
             track_name = "Odoo" if "odoo" in (learning_journey.department_track or "") else "Salesforce"
@@ -138,12 +162,13 @@ class AIChatSession(models.Model):
         session = self.browse(session_id)
         room_name = f"csl_room_{session.id}"
         participant_name = self.env.user.name
+        livekit_settings = get_livekit_settings()
 
         try:
             grant = VideoGrants(room_join=True, room=room_name)
             access_token = AccessToken(
-                os.environ.get("LIVEKIT_API_KEY"),
-                os.environ.get("LIVEKIT_API_SECRET")
+                livekit_settings["api_key"],
+                livekit_settings["api_secret"]
             )
             access_token.with_identity(participant_name)
             access_token.with_grants(grant)
@@ -151,7 +176,7 @@ class AIChatSession(models.Model):
             return {
                 "token": access_token.to_jwt(),
                 "room_name": room_name,
-                "url": os.environ.get("LIVEKIT_URL")
+                "url": livekit_settings["url"]
             }
 
         except Exception as e:
@@ -165,7 +190,7 @@ class AIChatSession(models.Model):
 
         session = self.sudo().browse(session_id)
         user_message_str = text_prompt
-        openai_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+        openai_client = OpenAI(api_key=get_openai_settings()["api_key"])
 
         # ==========================================
         # 1. STT (Speech-to-Text) using Whisper
@@ -235,56 +260,22 @@ class AIChatSession(models.Model):
 
         try:
             # 3. Read Chat History
-            lg_messages = []
-            # FIX: Sort by id before slicing to guarantee chronological order.
-            # ORM recordset slicing without ordering is non-deterministic.
-            recent_messages = session.message_ids.sorted(key=lambda m: m.id)[-20:]
-
-            for msg in recent_messages:
-                if msg.role in ['ai', 'bot']:
-                    lg_messages.append(AIMessage(content=msg.content))
-                else:
-                    lg_messages.append(HumanMessage(content=msg.content))
-
-            # =========================================================================
-            # FIX: The code below was accidentally indented inside the 'for' loop above!
-            # It is now correctly aligned outside the loop.
-            # =========================================================================
+            lg_messages = self._build_recent_message_history(session)
 
             # 4. Autonomous Database Tracking (Bulletproof Get-or-Create)
-            hr_journey = self.env['ai.user.journey'].sudo().search([('user_id', '=', self.env.user.id)], limit=1)
-            if not hr_journey:
-                try:
-                    with self.env.cr.savepoint():
-                        hr_journey = self.env['ai.user.journey'].sudo().create({
-                            'user_id': self.env.user.id,
-                            'current_onboarding_step': 'greet'
-                        })
-                except Exception:
-                    # If it crashed, it means another simultaneous request already created it!
-                    hr_journey = self.env['ai.user.journey'].sudo().search([('user_id', '=', self.env.user.id)], limit=1)
-
-            # Resolve Department Track (Production-Ready Fallback Logic)
-            department_track = "sales_odoo"  # Local Dev Fallback
-            try:
-                employee = self.env.user.sudo().employee_id
-                if employee and employee.department_id:
-                    department_track = DEPARTMENT_MAPPING.get(employee.department_id.name, "unassigned")
-            except Exception:
-                # HR module not installed, use fallback
-                pass
-
-            learning_journey = self.env['ai.learning.journey'].sudo().search([('user_id', '=', self.env.user.id)], limit=1)
-            if not learning_journey:
-                try:
-                    with self.env.cr.savepoint():
-                        learning_journey = self.env['ai.learning.journey'].sudo().create({
-                            'user_id': self.env.user.id,
-                            'department_track': department_track,
-                            'is_general_onboarding_done': (hr_journey.current_onboarding_step == 'end')
-                        })
-                except Exception:
-                    learning_journey = self.env['ai.learning.journey'].sudo().search([('user_id', '=', self.env.user.id)], limit=1)
+            hr_journey = self._get_or_create_journey(
+                'ai.user.journey',
+                {'user_id': self.env.user.id, 'current_onboarding_step': 'greet'}
+            )
+            department_track = self._resolve_department_track()
+            learning_journey = self._get_or_create_journey(
+                'ai.learning.journey',
+                {
+                    'user_id': self.env.user.id,
+                    'department_track': department_track,
+                    'is_general_onboarding_done': (hr_journey.current_onboarding_step == 'end')
+                }
+            )
 
             # Inject ALL data into the LangGraph State (with Boolean Safety Nets)
             initial_state = {
