@@ -10,12 +10,13 @@ from livekit.plugins import openai, silero
 
 load_dotenv()
 
-# --- HARDCODED ODOO CREDENTIALS FROM SENIOR DEV'S SERVER ---
-ODOO_URL = 'https://cslforce.com/'
-ODOO_DB = 'cslforce_live'
-ODOO_USER = 'ram@cloudsciencelabs.com'
-ODOO_PASS = 'Secure@089'
-# -----------------------------------------------------------
+# --- ODOO CONNECTION CONFIGURATION ---
+# Load from environment variables with safe dev fallbacks
+ODOO_URL = os.environ.get('ODOO_URL', 'https://cslforce.com/')
+ODOO_DB = os.environ.get('ODOO_DB', 'cslforce_live')
+ODOO_USER = os.environ.get('ODOO_USER', 'ram@cloudsciencelabs.com')
+ODOO_PASS = os.environ.get('ODOO_PASS', 'Secure@089')
+# -------------------------------------
 
 class OdooLLMStream(llm.LLMStream):
     def __init__(self, llm_instance: "OdooLLM", chat_ctx: llm.ChatContext, session_id, text, room, odoo_models, uid):
