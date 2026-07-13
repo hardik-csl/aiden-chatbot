@@ -4,27 +4,52 @@
             <field name="name">Personal Chat Sessions Only</field>
             <field name="model_id" ref="model_ai_chat_session"/>
             <field name="domain_force">[('user_id', '=', user.id)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+            <field name="groups" eval="[(4, ref('odoo_openai_chat.group_open_ai_employee'))]"/>
         </record>
 
         <record id="rule_ai_chat_message_personal" model="ir.rule">
             <field name="name">Personal Chat Messages Only</field>
             <field name="model_id" ref="model_ai_chat_message"/>
             <field name="domain_force">[('session_id.user_id', '=', user.id)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+            <field name="groups" eval="[(4, ref('odoo_openai_chat.group_open_ai_employee'))]"/>
         </record>
 
-        <!-- Category -->
+        <record id="rule_ai_chat_session_admin" model="ir.rule">
+            <field name="name">Administrators See All Chat Sessions</field>
+            <field name="model_id" ref="model_ai_chat_session"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('odoo_openai_chat.group_open_ai_admin'))]"/>
+        </record>
+
+        <record id="rule_ai_chat_message_admin" model="ir.rule">
+            <field name="name">Administrators See All Chat Messages</field>
+            <field name="model_id" ref="model_ai_chat_message"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('odoo_openai_chat.group_open_ai_admin'))]"/>
+        </record>
+
+        <record id="rule_ai_knowledge_document_admin" model="ir.rule">
+            <field name="name">Knowledge Documents Admin Access</field>
+            <field name="model_id" ref="model_ai_knowledge_document"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('odoo_openai_chat.group_open_ai_admin'))]"/>
+        </record>
+
         <record id="module_category_open_ai" model="ir.module.category">
             <field name="name">CSl LLM Group</field>
             <field name="description">Access control for CSL LLM features</field>
             <field name="sequence">15</field>
         </record>
 
-        <!-- User Group -->
-        <record id="group_open_ai_user" model="res.groups">
-            <field name="name">Administrator</field>
+        <record id="group_open_ai_employee" model="res.groups">
+            <field name="name">Employee</field>
             <field name="category_id" ref="module_category_open_ai"/>
+        </record>
+
+        <record id="group_open_ai_admin" model="res.groups">
+            <field name="name">Admin</field>
+            <field name="category_id" ref="module_category_open_ai"/>
+            <field name="implied_ids" eval="[(4, ref('odoo_openai_chat.group_open_ai_employee'))]"/>
         </record>
     </data>
 </odoo>

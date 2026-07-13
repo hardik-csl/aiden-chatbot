@@ -21,6 +21,7 @@
         'security/ai_chat_security.xml',
         'views/res_config_settings_views.xml',
         'views/ai_chat_menus.xml',
+        'views/knowledge_document_views.xml',
     ],
     'assets': {
     'web.assets_backend': [

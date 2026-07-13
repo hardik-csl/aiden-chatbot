@@ -1,0 +1,37 @@
+<odoo>
+    <record id="view_ai_knowledge_document_tree" model="ir.ui.view">
+        <field name="name">ai.knowledge.document.tree</field>
+        <field name="model">ai.knowledge.document</field>
+        <field name="arch" type="xml">
+            <tree string="Knowledge Documents">
+                <field name="name"/>
+                <field name="file_name"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_ai_knowledge_document_form" model="ir.ui.view">
+        <field name="name">ai.knowledge.document.form</field>
+        <field name="model">ai.knowledge.document</field>
+        <field name="arch" type="xml">
+            <form string="Knowledge Document">
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="description"/>
+                        <field name="datas" filename="file_name"/>
+                        <field name="file_name" invisible="1"/>
+                        <field name="active"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_knowledge_document" model="ir.actions.act_window">
+        <field name="name">Knowledge Base</field>
+        <field name="res_model">ai.knowledge.document</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+</odoo>
