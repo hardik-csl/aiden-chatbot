@@ -1,12 +1,15 @@
 import os
-from dotenv import load_dotenv
-
-# 1. Force Python to read the .env file BEFORE importing LangChain/LangGraph
-current_dir = os.path.dirname(os.path.abspath(__file__))
-env_path = os.path.join(current_dir, '.env')
-load_dotenv(env_path)
-
 from typing import Annotated, TypedDict
+
+from pathlib import Path
+import sys
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from config import get_openai_settings
+
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
 from langgraph.graph import StateGraph, END
 from langchain_chroma import Chroma
@@ -20,8 +23,8 @@ from .state import OnboardingState
 # ==========================================
 # 1. SETUP & AUTHENTICATION
 # ==========================================
-# Environment variables loaded from .env (see top of file)
-openai_key = os.environ.get("OPENAI_API_KEY")
+# Environment variables loaded from .env (see shared config helper)
+openai_key = get_openai_settings()["api_key"]
 groq_key = os.environ.get("GROQ_API_KEY")
 
 # The standard teaching and routing model (Temperature 0 for strict accuracy)
