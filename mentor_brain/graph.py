@@ -8,11 +8,9 @@ load_dotenv(env_path)
 
 from typing import Annotated, TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
-from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, END
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
@@ -22,35 +20,15 @@ from .state import OnboardingState
 # ==========================================
 # 1. SETUP & AUTHENTICATION
 # ==========================================
-# SECURITY FIX: Load GROQ_API_KEY from .env (same file as GOOGLE_API_KEY above).
-# Never hardcode API secrets in source code — they get committed to git history.
-groq_key = os.environ.get("GROQ_API_KEY")
-if not groq_key:
-    raise EnvironmentError(
-        "GROQ_API_KEY is not set. Please add it to mentor_brain/.env"
-    )
-
+# Environment variables loaded from .env (see top of file)
 openai_key = os.environ.get("OPENAI_API_KEY")
+groq_key = os.environ.get("GROQ_API_KEY")
 
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.0, openai_api_key=openai_key)
-roleplay_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, openai_api_key=openai_key)
-
-# llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0.0, groq_api_key=groq_key)
-# roleplay_llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0.7, groq_api_key=groq_key)
-
-# llama-3.1-8b-instant
-# openai/gpt-oss-20b
 # The standard teaching and routing model (Temperature 0 for strict accuracy)
-# llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash", temperature=0.0)
-#
-# # The creative Roleplay Simulator model (Temperature 0.7 for personality)
-# roleplay_llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash", temperature=0.7)
+llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.0, openai_api_key=openai_key)
 
-# llm = ChatGroq(model_name="mixtral-8x7b-32768", temperature=0.0)
-# roleplay_llm = ChatGroq(model_name="mixtral-8x7b-32768", temperature=0.7)
-
-# llm = ChatGroq(model_name="gemma2-9b-it", temperature=0.0)
-# roleplay_llm = ChatGroq(model_name="gemma2-9b-it", temperature=0.7)
+# The creative Roleplay Simulator model (Temperature 0.7 for personality)
+roleplay_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, openai_api_key=openai_key)
 
 # ==========================================
 # 2. CONNECT TO CHROMADB (DUAL BRAIN)
