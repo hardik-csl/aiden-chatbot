@@ -22,6 +22,14 @@ from langchain_core.messages import HumanMessage, AIMessage
 # Import our custom LangGraph matrix
 from ..mentor_brain.graph import app_graph
 
+# Production-Ready Department Mapping to training tracks
+DEPARTMENT_MAPPING = {
+    "Sales Odoo": "sales_odoo",
+    "Sales Salesforce": "sales_sfdc",
+    "Information Technology": "it_support",
+    "Sales": "unassigned"  # Default general sales
+}
+
 # ============================================================
 # PER-USER PROCESSING LOCKS (Backend Double-Fire Prevention)
 # ============================================================
@@ -77,14 +85,6 @@ class AIChatSession(models.Model):
             
         # Sales Training Check
         learning_journey = self.env['ai.learning.journey'].sudo().search([('user_id', '=', user.id)], limit=1)
-        
-        # Production-Ready Department Mapping
-        DEPARTMENT_MAPPING = {
-            "Sales Odoo": "sales_odoo",
-            "Sales Salesforce": "sales_sfdc",
-            "Information Technology": "it_support",
-            "Sales": "unassigned"  # Default general sales
-        }
         
         department_track = "sales_odoo"  # Local Dev Fallback
         try:
@@ -265,13 +265,6 @@ class AIChatSession(models.Model):
                     hr_journey = self.env['ai.user.journey'].sudo().search([('user_id', '=', self.env.user.id)], limit=1)
 
             # Resolve Department Track (Production-Ready Fallback Logic)
-            DEPARTMENT_MAPPING = {
-                "Sales Odoo": "sales_odoo",
-                "Sales Salesforce": "sales_sfdc",
-                "Information Technology": "it_support",
-                "Sales": "unassigned"  # Default general sales
-            }
-            
             department_track = "sales_odoo"  # Local Dev Fallback
             try:
                 employee = self.env.user.sudo().employee_id
