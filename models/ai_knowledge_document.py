@@ -21,7 +21,7 @@ class AIKnowledgeDocument(models.Model):
     file_name = fields.Char(string='File Name')
     mime_type = fields.Char(string='Mime Type')
     file_size = fields.Integer(string='File Size')
-    upload_date = fields.Datetime(string='Upload Date', default=fields.Datetime.now)
+    upload_date = fields.Datetime(string='Upload Date', default=lambda self: fields.Datetime.now())
     uploaded_by = fields.Many2one('res.users', string='Uploaded By', default=lambda self: self.env.user)
     active = fields.Boolean(string='Active', default=True)
     ingestion_status = fields.Selection([
@@ -81,6 +81,9 @@ class AIKnowledgeDocument(models.Model):
 
     def action_ingest_document(self):
         self.ensure_one()
+        if not self.env.user.has_group('odoo_openai_chat.group_open_ai_admin'):
+            raise UserError(_('Only administrators can trigger ingestion.'))
+
         try:
             self._trigger_ingestion()
         except Exception as exc:
@@ -123,6 +126,9 @@ class AIKnowledgeUploadWizard(models.TransientModel):
         return defaults
 
     def action_upload_documents(self):
+        if not self.env.user.has_group('odoo_openai_chat.group_open_ai_admin'):
+            raise UserError(_('Only administrators can upload knowledge documents.'))
+
         if not self.attachment_ids:
             raise UserError(_('Please select at least one document to upload.'))
 
@@ -146,7 +152,6 @@ class AIKnowledgeUploadWizard(models.TransientModel):
             self.env.cr.commit()
 
             try:
-                validated = validate_upload_file(attachment.name, attachment.mimetype)
                 metadata = build_document_metadata(
                     file_name=attachment.name,
                     mime_type=attachment.mimetype,
