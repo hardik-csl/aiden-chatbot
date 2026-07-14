@@ -26,7 +26,9 @@ pip install -r requirements.txt
 ```
 
 ### B. Building the Knowledge Bases
-Before running the AI, you must populate the vector databases. Run the ingestion scripts from the `mentor_brain` directory:
+Before running the AI, you must populate the vector databases. Admins can now use the Knowledge Base upload wizard in Odoo to upload supported files, which stores metadata, validates the file type, and triggers ingestion automatically. The upload wizard accepts multiple files at once and reports progress and errors.
+
+For manual ingestion, run the scripts from the `mentor_brain` directory:
 ```bash
 cd custom_addons/odoo_openai_chat/mentor_brain
 python3 ingest.py
