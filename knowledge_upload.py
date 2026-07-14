@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from typing import Dict, Any
 
 SUPPORTED_EXTENSIONS = ['.pdf', '.txt', '.docx', '.csv']
@@ -41,3 +42,19 @@ def build_document_metadata(file_name: str, mime_type: str | None, file_size: in
         'uploaded_by': uploaded_by or 'Unknown',
         'description': description or '',
     }
+
+
+def remove_document_file(file_name: str, storage_dir: str | os.PathLike | None = None) -> str:
+    if not file_name:
+        raise ValueError('Please provide a file name to remove.')
+
+    storage_path = Path(storage_dir or os.getcwd())
+    target_path = Path(file_name)
+    if not target_path.is_absolute():
+        target_path = storage_path / target_path
+
+    if not target_path.exists() or not target_path.is_file():
+        raise FileNotFoundError(f'File not found: {target_path}')
+
+    target_path.unlink()
+    return str(target_path)

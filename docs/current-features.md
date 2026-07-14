@@ -12,7 +12,7 @@ This document catalogs all fully implemented and functional features currently o
 - **Local Camera Stream:** Front-end accesses user camera device via `navigator.mediaDevices.getUserMedia` and projects the live stream inside a video feed block in real-time. Camera feed can be toggled on/off.
 - **Agent State Visualizer:** Glow rings and pulsing icons indicate whether Aiden is `listening` (red glow), `thinking` (yellow glow, loading bubble), or `speaking` (green glow).
 - **Markdown Rendering:** Utilizes `marked.js` loaded dynamically via CDN to compile headings, bold text, bullet points, tables, and code snippets in Aiden's responses.
-- **Knowledge Base Upload Wizard:** Admins can upload multiple supported documents, see progress, store metadata, validate file types, and trigger automatic ingestion from Odoo.
+- **Knowledge Base Upload Wizard:** Admins can upload multiple supported documents, see progress, store metadata, validate file types, trigger automatic ingestion, and delete uploaded documents with their embeddings removed from the knowledge base.
 
 ---
 

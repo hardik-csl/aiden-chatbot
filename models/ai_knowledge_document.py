@@ -1,13 +1,15 @@
 import base64
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
-from ..knowledge_upload import build_document_metadata, validate_upload_file
+from ..knowledge_upload import build_document_metadata, remove_document_file, validate_upload_file
 
 
 class AIKnowledgeDocument(models.Model):
@@ -19,6 +21,7 @@ class AIKnowledgeDocument(models.Model):
     description = fields.Text(string='Description')
     datas = fields.Binary(string='File', attachment=True)
     file_name = fields.Char(string='File Name')
+    stored_file_name = fields.Char(string='Stored File Name')
     mime_type = fields.Char(string='Mime Type')
     file_size = fields.Integer(string='File Size')
     upload_date = fields.Datetime(string='Upload Date', default=lambda self: fields.Datetime.now())
@@ -49,6 +52,7 @@ class AIKnowledgeDocument(models.Model):
             target_path = knowledge_dir / target_name
             counter += 1
 
+        self.stored_file_name = target_name
         target_path.write_bytes(base64.b64decode(payload))
         return str(target_path)
 
@@ -79,6 +83,60 @@ class AIKnowledgeDocument(models.Model):
 
         return completed.stdout.strip()
 
+    def _rebuild_vector_db(self):
+        module_dir = Path(__file__).resolve().parent.parent
+        script_path = module_dir / 'mentor_brain' / 'ingest.py'
+        if not script_path.exists():
+            raise UserError(_('Ingestion script not found.'))
+
+        try:
+            completed = subprocess.run(
+                [sys.executable, str(script_path)],
+                capture_output=True,
+                text=True,
+                cwd=str(module_dir),
+                timeout=600,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise UserError(_('The knowledge base rebuild timed out.')) from exc
+
+        if completed.returncode != 0:
+            raise UserError(
+                _('The knowledge base rebuild failed. {details}').format(
+                    details=completed.stderr.strip() or completed.stdout.strip() or 'Unknown error.'
+                )
+            )
+
+        return completed.stdout.strip()
+
+    def _delete_document_storage(self):
+        module_dir = Path(__file__).resolve().parent.parent
+        knowledge_dir = module_dir / 'mentor_brain' / 'knowledge_base'
+        knowledge_dir.mkdir(parents=True, exist_ok=True)
+
+        stored_name = self.stored_file_name or self.file_name
+        if not stored_name:
+            return self._rebuild_vector_db()
+
+        target_path = knowledge_dir / stored_name
+        backup_dir = Path(tempfile.mkdtemp(prefix='knowledge-delete-', dir=str(module_dir)))
+        backup_path = backup_dir / stored_name
+
+        try:
+            if target_path.exists() and target_path.is_file():
+                shutil.copy2(target_path, backup_path)
+                remove_document_file(stored_name, storage_dir=knowledge_dir)
+            self._rebuild_vector_db()
+        except Exception:
+            if backup_path.exists():
+                shutil.copy2(backup_path, target_path)
+            raise
+        finally:
+            shutil.rmtree(backup_dir, ignore_errors=True)
+
+        return True
+
     def action_ingest_document(self):
         self.ensure_one()
         if not self.env.user.has_group('odoo_openai_chat.group_open_ai_admin'):
@@ -96,6 +154,19 @@ class AIKnowledgeDocument(models.Model):
         self.ingestion_error = False
         self.ingested = True
         return True
+
+    def action_delete_document(self):
+        self.ensure_one()
+        if not self.env.user.has_group('odoo_openai_chat.group_open_ai_admin'):
+            raise UserError(_('Only administrators can delete knowledge documents.'))
+
+        try:
+            self._delete_document_storage()
+            self.unlink()
+        except Exception as exc:
+            raise UserError(_('Could not delete the document: {error}').format(error=str(exc))) from exc
+
+        return {'type': 'ir.actions.act_window_close'}
 
 
 class AIKnowledgeUploadWizard(models.TransientModel):

@@ -18,7 +18,7 @@ An Odoo 17 backend module that provides a full-screen AI chat interface with con
 - Full-screen chat UI (ChatGPT-style) in Odoo backend.
 - Per-user chat sessions and messages.
 - Admin and employee role separation via Odoo security groups.
-- Admins can upload multiple knowledge base documents through a dedicated wizard, track upload progress, store metadata, and trigger automatic ingestion.
+- Admins can upload multiple knowledge base documents through a dedicated wizard, track upload progress, store metadata, trigger automatic ingestion, and delete documents with embeddings removed from the knowledge base.
 - Employees can chat and view only their own sessions.
 - Auto-generated 3-word conversation title for new chats.
 - Markdown rendering for assistant responses.
@@ -63,7 +63,7 @@ Recent cleanup work focused on preserving behavior while reducing duplication:
 
 1. Open menu: `OpenAI` -> `Chat`.
 2. Employees can create a new chat and continue conversations tied to their own sessions.
-3. Admins can also open `Knowledge Base` to upload multiple documents, review metadata, and re-ingest content.
+3. Admins can also open `Knowledge Base` to upload multiple documents, review metadata, re-ingest content, and remove uploaded files safely.
 4. Optionally select a project from `Select Project Context`.
 5. Send prompts and continue the conversation.
 6. Use sidebar to switch or delete conversations.

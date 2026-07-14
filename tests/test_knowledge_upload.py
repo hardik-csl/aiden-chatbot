@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -9,6 +10,7 @@ sys.path.insert(0, str(ROOT))
 from knowledge_upload import (
     SUPPORTED_EXTENSIONS,
     build_document_metadata,
+    remove_document_file,
     validate_upload_file,
 )
 
@@ -43,6 +45,16 @@ class KnowledgeUploadTests(unittest.TestCase):
         self.assertEqual(metadata['file_size'], 2048)
         self.assertEqual(metadata['uploaded_by'], 'Admin User')
         self.assertEqual(metadata['description'], 'HR guidance')
+
+    def test_remove_document_file_deletes_existing_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            target_path = Path(tmpdir) / 'example.txt'
+            target_path.write_text('hello', encoding='utf-8')
+
+            removed_path = remove_document_file('example.txt', storage_dir=tmpdir)
+
+            self.assertFalse(target_path.exists())
+            self.assertEqual(Path(removed_path).name, 'example.txt')
 
 
 if __name__ == '__main__':

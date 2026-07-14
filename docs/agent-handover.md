@@ -26,7 +26,7 @@ pip install -r requirements.txt
 ```
 
 ### B. Building the Knowledge Bases
-Before running the AI, you must populate the vector databases. Admins can now use the Knowledge Base upload wizard in Odoo to upload supported files, which stores metadata, validates the file type, and triggers ingestion automatically. The upload wizard accepts multiple files at once and reports progress and errors.
+Before running the AI, you must populate the vector databases. Admins can now use the Knowledge Base upload wizard in Odoo to upload supported files, which stores metadata, validates the file type, and triggers ingestion automatically. The upload wizard accepts multiple files at once and reports progress and errors. Uploaded documents can also be deleted from the list view or form, which removes the stored file, rebuilds the Chroma index from the remaining documents, and deletes the metadata record.
 
 For manual ingestion, run the scripts from the `mentor_brain` directory:
 ```bash
