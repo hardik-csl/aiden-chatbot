@@ -1,8 +1,19 @@
 import os
+import logging
+
+# Limit parallelism in native thread pools (Rust/Rayon, OpenMP) to avoid Resource temporarily unavailable
+# errors in constrained environments like containers or CI by defaulting to single-threaded
+os.environ.setdefault('RAYON_NUM_THREADS', '1')
+os.environ.setdefault('OMP_NUM_THREADS', '1')
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
+os.environ.setdefault('MKL_NUM_THREADS', '1')
+
 from langchain_community.document_loaders import PyPDFLoader, TextLoader, Docx2txtLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
+
+_logger = logging.getLogger(__name__)
 
 
 def build_vector_db():
@@ -40,7 +51,12 @@ def build_vector_db():
     print(f"Created {len(chunks)} text chunks.")
 
     print("\n3. Generating embeddings and saving to ChromaDB...")
-    embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+    # Try to construct the embeddings client; capture warnings and fallback guidance in logs
+    try:
+        embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+    except Exception as exc:
+        _logger.exception("Failed to initialize HuggingFaceEmbeddings: %s", exc)
+        raise
 
     db_path = os.path.join(current_dir, "chroma_db")
     vector_db = Chroma.from_documents(
