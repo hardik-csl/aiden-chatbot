@@ -10,8 +10,18 @@ os.environ.setdefault('MKL_NUM_THREADS', '1')
 
 from langchain_community.document_loaders import PyPDFLoader, TextLoader, Docx2txtLoader, CSVLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
+
+# Embedding backends (try local HF first, fallback to OpenAI if available)
+try:
+    from langchain_community.embeddings import HuggingFaceEmbeddings
+except Exception:
+    HuggingFaceEmbeddings = None
+
+try:
+    from langchain.embeddings import OpenAIEmbeddings
+except Exception:
+    OpenAIEmbeddings = None
 
 _logger = logging.getLogger(__name__)
 
@@ -90,20 +100,46 @@ def build_sales_vector_db():
     print(f"Created {len(chunks)} text chunks.")
 
     print("\n3. Generating embeddings and saving to Sales ChromaDB...")
-    # Try to construct the embeddings client; capture warnings and fallback guidance in logs
-    try:
-        embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-    except Exception as exc:
-        _logger.exception("Failed to initialize HuggingFaceEmbeddings (sales): %s", exc)
-        raise
+    # Select embedding backend
+    embeddings = None
+    use_openai = bool(os.environ.get('OPENAI_API_KEY'))
+
+    if not use_openai and HuggingFaceEmbeddings is not None:
+        try:
+            embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+        except Exception as exc:
+            _logger.warning("HuggingFaceEmbeddings init failed (sales), will try OpenAIEmbeddings if available: %s", exc)
+            embeddings = None
+
+    if embeddings is None:
+        if OpenAIEmbeddings is not None and (use_openai or os.environ.get('FORCE_OPENAI_EMBEDDINGS')):
+            _logger.info("Using OpenAI embeddings (sales) as a fallback to avoid local model memory pressure.")
+            embeddings = OpenAIEmbeddings()
+        else:
+            if HuggingFaceEmbeddings is None:
+                raise RuntimeError("HuggingFaceEmbeddings is not available; install langchain-community or configure OPENAI_API_KEY to use OpenAIEmbeddings.")
+            raise RuntimeError("Failed to initialize any embeddings backend for sales ingestion. Set OPENAI_API_KEY to use OpenAIEmbeddings or ensure local HF models can be loaded.")
 
     # NEW: We save this in a completely separate database folder called "chroma_db_sales"
     db_path = os.path.join(current_dir, "chroma_db_sales")
-    vector_db = Chroma.from_documents(
-        documents=chunks,
-        embedding=embeddings,
-        persist_directory=db_path
-    )
+    try:
+        vector_db = Chroma.from_documents(
+            documents=chunks,
+            embedding=embeddings,
+            persist_directory=db_path
+        )
+    except (RuntimeError, MemoryError) as exc:
+        _logger.exception("Embedding generation (sales) failed: %s", exc)
+        if OpenAIEmbeddings is not None and not isinstance(embeddings, OpenAIEmbeddings):
+            _logger.info("Retrying sales embeddings generation using OpenAIEmbeddings due to failure.")
+            embeddings = OpenAIEmbeddings()
+            vector_db = Chroma.from_documents(
+                documents=chunks,
+                embedding=embeddings,
+                persist_directory=db_path
+            )
+        else:
+            raise
     print(f"🚀 Sales Knowledge Base built successfully! Database saved in {db_path}")
 
 

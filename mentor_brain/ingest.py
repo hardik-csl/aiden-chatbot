@@ -10,8 +10,18 @@ os.environ.setdefault('MKL_NUM_THREADS', '1')
 
 from langchain_community.document_loaders import PyPDFLoader, TextLoader, Docx2txtLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_chroma import Chroma
+
+# Embedding backends (try local HF first, fallback to OpenAI if available)
+try:
+    from langchain_community.embeddings import HuggingFaceEmbeddings
+except Exception:
+    HuggingFaceEmbeddings = None
+
+try:
+    from langchain.embeddings import OpenAIEmbeddings
+except Exception:
+    OpenAIEmbeddings = None
 
 _logger = logging.getLogger(__name__)
 
@@ -51,19 +61,48 @@ def build_vector_db():
     print(f"Created {len(chunks)} text chunks.")
 
     print("\n3. Generating embeddings and saving to ChromaDB...")
-    # Try to construct the embeddings client; capture warnings and fallback guidance in logs
-    try:
-        embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-    except Exception as exc:
-        _logger.exception("Failed to initialize HuggingFaceEmbeddings: %s", exc)
-        raise
+    # Select embedding backend: prefer HF local model, but if OPENAI_API_KEY is set or HF unavailable,
+    # fall back to OpenAI embeddings to avoid heavy model loads on constrained hosts.
+    embeddings = None
+    use_openai = bool(os.environ.get('OPENAI_API_KEY'))
+
+    if not use_openai and HuggingFaceEmbeddings is not None:
+        try:
+            embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+        except Exception as exc:
+            _logger.warning("HuggingFaceEmbeddings init failed, will try OpenAIEmbeddings if available: %s", exc)
+            embeddings = None
+
+    if embeddings is None:
+        if OpenAIEmbeddings is not None and (use_openai or os.environ.get('FORCE_OPENAI_EMBEDDINGS')):
+            _logger.info("Using OpenAI embeddings as a fallback to avoid local model memory pressure.")
+            embeddings = OpenAIEmbeddings()
+        else:
+            # Last resort: if HF class exists but failed, re-raise with guidance
+            if HuggingFaceEmbeddings is None:
+                raise RuntimeError("HuggingFaceEmbeddings is not available; install langchain-community or configure OPENAI_API_KEY to use OpenAIEmbeddings.")
+            raise RuntimeError("Failed to initialize any embeddings backend. Set OPENAI_API_KEY to use OpenAIEmbeddings or ensure local HF models can be loaded.")
 
     db_path = os.path.join(current_dir, "chroma_db")
-    vector_db = Chroma.from_documents(
-        documents=chunks,
-        embedding=embeddings,
-        persist_directory=db_path
-    )
+    try:
+        vector_db = Chroma.from_documents(
+            documents=chunks,
+            embedding=embeddings,
+            persist_directory=db_path
+        )
+    except (RuntimeError, MemoryError) as exc:
+        _logger.exception("Embedding generation failed: %s", exc)
+        # If we tried HF, attempt OpenAI fallback once
+        if OpenAIEmbeddings is not None and not isinstance(embeddings, OpenAIEmbeddings):
+            _logger.info("Retrying embeddings generation using OpenAIEmbeddings due to failure.")
+            embeddings = OpenAIEmbeddings()
+            vector_db = Chroma.from_documents(
+                documents=chunks,
+                embedding=embeddings,
+                persist_directory=db_path
+            )
+        else:
+            raise
     print(f"✅ Knowledge Base built successfully! Database saved in {db_path}")
 
 
