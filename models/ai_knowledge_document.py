@@ -247,19 +247,22 @@ class AIKnowledgeUploadWizard(models.TransientModel):
             except Exception as exc:
                 failures.append(f'{attachment.name}: {exc}')
 
+        # Queue ingestion as an asynchronous job to avoid heavy work inside the web request
         if successful_documents:
             try:
+                # mark documents as pending and create an ingest job
                 for document in successful_documents:
-                    document._trigger_ingestion()
-                    document.ingestion_status = 'done'
+                    document.ingestion_status = 'pending'
                     document.ingestion_error = False
-                    document.ingested = True
+
+                job = self.env['ai.knowledge.ingest.job'].create({
+                    'name': 'Ingest Job - %s' % fields.Datetime.now(),
+                    'document_ids': [(6, 0, [d.id for d in successful_documents])],
+                    'state': 'queued',
+                })
+
             except Exception as exc:
                 failures.append(str(exc))
-                for document in successful_documents:
-                    document.ingestion_status = 'failed'
-                    document.ingestion_error = str(exc)
-                    document.ingested = False
 
         self.progress = 100
         self.state = 'done'
@@ -272,3 +275,67 @@ class AIKnowledgeUploadWizard(models.TransientModel):
             ))
 
         return {'type': 'ir.actions.act_window_close'}
+
+
+class AIKnowledgeIngestJob(models.Model):
+    _name = 'ai.knowledge.ingest.job'
+    _description = 'Knowledge Base Ingest Job'
+
+    name = fields.Char(string='Job Name', required=True)
+    document_ids = fields.Many2many('ai.knowledge.document', string='Documents')
+    state = fields.Selection([
+        ('queued', 'Queued'),
+        ('running', 'Running'),
+        ('done', 'Done'),
+        ('failed', 'Failed'),
+    ], string='State', default='queued')
+    result_text = fields.Text(string='Result')
+
+    def action_run_job(self):
+        self.ensure_one()
+        if self.state == 'running':
+            return True
+        self.state = 'running'
+        self._cr.commit()
+
+        module_dir = Path(__file__).resolve().parent.parent
+        script_path = module_dir / 'mentor_brain' / 'ingest.py'
+        if not script_path.exists():
+            self.state = 'failed'
+            self.result_text = 'Ingest script missing.'
+            return False
+
+        try:
+            completed = subprocess.run(
+                [sys.executable, str(script_path)],
+                capture_output=True,
+                text=True,
+                cwd=str(module_dir),
+                timeout=1800,
+                check=False,
+            )
+        except Exception as exc:
+            self.state = 'failed'
+            self.result_text = str(exc)
+            for doc in self.document_ids:
+                doc.ingestion_status = 'failed'
+                doc.ingestion_error = str(exc)
+            return False
+
+        if completed.returncode != 0:
+            self.state = 'failed'
+            self.result_text = completed.stderr or completed.stdout or 'Unknown error'
+            for doc in self.document_ids:
+                doc.ingestion_status = 'failed'
+                doc.ingestion_error = self.result_text
+            return False
+
+        # success
+        self.state = 'done'
+        self.result_text = completed.stdout.strip()
+        for doc in self.document_ids:
+            doc.ingestion_status = 'done'
+            doc.ingested = True
+            doc.ingestion_error = False
+
+        return True
