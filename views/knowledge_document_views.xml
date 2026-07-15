@@ -36,7 +36,7 @@
                         <field name="upload_date"/>
                         <field name="ingestion_status"/>
                         <field name="ingested"/>
-                        <field name="ingestion_error" attrs="{'invisible':[('ingestion_error','=',False)]}"/>
+                        <field name="ingestion_error" invisible="not ingestion_error"/>
                         <field name="active"/>
                     </group>
                 </sheet>
@@ -77,6 +77,8 @@
         <field name="res_model">ai.knowledge.document</field>
         <field name="view_mode">tree,form</field>
     </record>
+
+    <menuitem id="menu_ai_knowledge_documents" name="Knowledge Base" parent="menu_ai_root" action="action_ai_knowledge_document" groups="odoo_openai_chat.group_open_ai_admin"/>
 
     <record id="menu_ai_knowledge_upload" model="ir.ui.menu">
         <field name="name">Upload Documents</field>

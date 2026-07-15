@@ -17,6 +17,7 @@
         ],
     },
     'data': [
+        'security/security_groups.xml',
         'security/ir.model.access.csv',
         'security/ai_chat_security.xml',
         'views/res_config_settings_views.xml',
@@ -24,10 +25,10 @@
         'views/knowledge_document_views.xml',
     ],
     'assets': {
-    'web.assets_backend': [
-        'odoo_openai_chat/static/src/components/**/*',
-    ],
-},
+        'web.assets_backend': [
+            'odoo_openai_chat/static/src/components/**/*',
+        ],
+    },
     'installable': True,
     'application': True,
     'license': 'LGPL-3',
