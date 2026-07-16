@@ -11,6 +11,8 @@
             'langchain',
             'langgraph',
             'langchain-groq',
+            'langchain-google-genai',
+            'google-genai',
             'chromadb',
             'pypdf',
             'sentence-transformers'

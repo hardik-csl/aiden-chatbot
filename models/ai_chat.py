@@ -19,8 +19,22 @@ _logger = logging.getLogger(__name__)
 from odoo import models, fields, api, _
 from langchain_core.messages import HumanMessage, AIMessage
 
-# Import our custom LangGraph matrix
-from ..mentor_brain.graph import app_graph
+try:
+    from ..config import get_livekit_settings, get_openai_settings
+    from ..mentor_brain.graph import app_graph
+    from ..services.llm_service import (
+        LLMConfigurationError,
+        LLMProviderError,
+        set_llm_settings,
+    )
+except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
+    from config import get_livekit_settings, get_openai_settings
+    from mentor_brain.graph import app_graph
+    from services.llm_service import (
+        LLMConfigurationError,
+        LLMProviderError,
+        set_llm_settings,
+    )
 
 # ============================================================
 # PER-USER PROCESSING LOCKS (Backend Double-Fire Prevention)
@@ -53,6 +67,15 @@ class AIChatSession(models.Model):
     user_id = fields.Many2one('res.users', string='Owner', default=lambda self: self.env.user)
     message_ids = fields.One2many('ai.chat.message', 'session_id', string="Messages")
     project_id = fields.Many2one('project.project', string="Related Project")
+
+    def _sync_llm_settings_from_config(self):
+        """Load configured provider credentials into the shared provider service."""
+        params = self.env['ir.config_parameter'].sudo()
+        set_llm_settings(
+            openai_api_key=params.get_param('odoo_openai.api_key') or None,
+            gemini_api_key=params.get_param('odoo_openai.gemini_api_key') or None,
+            gemini_model=params.get_param('odoo_openai.gemini_model') or None,
+        )
 
     @api.model
     def search_read(self, domain=None, fields=None, offset=0, limit=None, order=None):
@@ -142,8 +165,8 @@ class AIChatSession(models.Model):
         try:
             grant = VideoGrants(room_join=True, room=room_name)
             access_token = AccessToken(
-                os.environ.get("LIVEKIT_API_KEY"),
-                os.environ.get("LIVEKIT_API_SECRET")
+                get_livekit_settings()["api_key"],
+                get_livekit_settings()["api_secret"]
             )
             access_token.with_identity(participant_name)
             access_token.with_grants(grant)
@@ -151,7 +174,7 @@ class AIChatSession(models.Model):
             return {
                 "token": access_token.to_jwt(),
                 "room_name": room_name,
-                "url": os.environ.get("LIVEKIT_URL")
+                "url": get_livekit_settings()["url"]
             }
 
         except Exception as e:
@@ -165,7 +188,7 @@ class AIChatSession(models.Model):
 
         session = self.sudo().browse(session_id)
         user_message_str = text_prompt
-        openai_client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+        openai_client = OpenAI(api_key=get_openai_settings()["api_key"])
 
         # ==========================================
         # 1. STT (Speech-to-Text) using Whisper
@@ -214,6 +237,9 @@ class AIChatSession(models.Model):
             'content': user_message_str,
             'role': 'user'
         })
+
+        # Keep the shared provider service aligned with configured credentials.
+        self._sync_llm_settings_from_config()
 
         # FIX: Acquire a per-user lock before any processing begins.
         # This is the primary backend guard against the double-fire bug.
@@ -306,7 +332,15 @@ class AIChatSession(models.Model):
             }
 
             # 5. Invoke LangGraph Brain
-            result = app_graph.invoke(initial_state)
+            try:
+                result = app_graph.invoke(initial_state)
+            except LLMConfigurationError as exc:
+                _logger.error("LLM configuration error: %s", str(exc))
+                return {"user_text": user_message_str, "ai_text": str(exc), "audio_base64": False}
+            except LLMProviderError as exc:
+                _logger.warning("LLM providers unavailable: %s", str(exc))
+                return {"user_text": user_message_str, "ai_text": str(exc), "audio_base64": False}
+
             ai_response = result["messages"][-1].content
 
             # ==========================================

@@ -8,52 +8,20 @@ load_dotenv(env_path)
 
 from typing import Annotated, TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
-from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, END
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 from .state import OnboardingState
+try:
+    from ..services.llm_service import generate_response
+except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
+    from services.llm_service import generate_response
 
 
 # ==========================================
-# 1. SETUP & AUTHENTICATION
-# ==========================================
-# SECURITY FIX: Load GROQ_API_KEY from .env (same file as GOOGLE_API_KEY above).
-# Never hardcode API secrets in source code — they get committed to git history.
-groq_key = os.environ.get("GROQ_API_KEY")
-if not groq_key:
-    raise EnvironmentError(
-        "GROQ_API_KEY is not set. Please add it to mentor_brain/.env"
-    )
-
-openai_key = os.environ.get("OPENAI_API_KEY")
-
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.0, openai_api_key=openai_key)
-roleplay_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, openai_api_key=openai_key)
-
-# llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0.0, groq_api_key=groq_key)
-# roleplay_llm = ChatGroq(model_name="llama-3.1-8b-instant", temperature=0.7, groq_api_key=groq_key)
-
-# llama-3.1-8b-instant
-# openai/gpt-oss-20b
-# The standard teaching and routing model (Temperature 0 for strict accuracy)
-# llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash", temperature=0.0)
-#
-# # The creative Roleplay Simulator model (Temperature 0.7 for personality)
-# roleplay_llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash", temperature=0.7)
-
-# llm = ChatGroq(model_name="mixtral-8x7b-32768", temperature=0.0)
-# roleplay_llm = ChatGroq(model_name="mixtral-8x7b-32768", temperature=0.7)
-
-# llm = ChatGroq(model_name="gemma2-9b-it", temperature=0.0)
-# roleplay_llm = ChatGroq(model_name="gemma2-9b-it", temperature=0.7)
-
-# ==========================================
-# 2. CONNECT TO CHROMADB (DUAL BRAIN)
+# 1. CONNECT TO CHROMADB (DUAL BRAIN)
 # ==========================================
 current_dir = os.path.dirname(os.path.abspath(__file__))
 embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
@@ -208,7 +176,7 @@ def policy_agent(state: OnboardingState):
     - [Extract 2-3 specific rules about taking care of company property and reporting damage]
     """)
     history = trim_history(state.get("messages", []))
-    response = llm.invoke([system_prompt] + history)
+    response = generate_response([system_prompt] + history)
     final_text = response.content + "\n\nShall we move on to setting up your portal?"
     return {"messages": [AIMessage(content=final_text)], "current_step": "policies"}
 
@@ -272,7 +240,7 @@ def qa_agent(state: OnboardingState):
     - ONLY answer the specific question asked. DO NOT summarize the context, talk about core values, or hallucinate extra information.
     """)
     history = trim_history(state.get("messages", []))
-    response = llm.invoke([system_prompt] + history)
+    response = generate_response([system_prompt] + history)
     # Passive node: Return only the message, do not update current_step
     return {"messages": [AIMessage(content=response.content)]}
 
@@ -320,7 +288,7 @@ def assistant_agent(state: OnboardingState):
     """)
 
     history = trim_history(state.get("messages", []))
-    response = llm.invoke([system_prompt] + history)
+    response = generate_response([system_prompt] + history)
 
     if "sales" in department and module != "graduated":
         final_text = response.content + "\n\n*(Now, let me know when you're ready to jump back into your Sales Training!)*"
@@ -414,7 +382,7 @@ def sales_teacher_agent(state: OnboardingState):
         2. DO NOT teach the next lesson yet. 
         """)
         history = trim_history(state.get("messages", []))
-        response = llm.invoke([system_prompt] + history)
+        response = generate_response([system_prompt] + history)
 
         # We return the response WITHOUT incrementing `sales_part`.
         # This acts as a pause button on the syllabus!
@@ -491,7 +459,7 @@ Let's begin right now with **Module 1.2: CSL Culture & The Revenue Trajectory**.
     {context}
     """)
     history = trim_history(state.get("messages", []))
-    response = llm.invoke([system_prompt] + history)
+    response = generate_response([system_prompt] + history)
 
     # Increment the part so the next time they type "ready", the tape recorder plays the next chunk.
     next_part = current_part_index + 1
@@ -579,7 +547,7 @@ def sales_quiz_agent(state: OnboardingState):
                 4. You MUST end your message with EXACTLY this sentence so the system doesn't break: *"Are you ready to take your 5-question MCQ test?"*
                 """)
             history = trim_history(state.get("messages", []))
-            response = llm.invoke([system_prompt] + history)
+            response = generate_response([system_prompt] + history)
             return {"messages": [response], "current_step": "end"}
 
         # ==========================================
@@ -606,7 +574,7 @@ def sales_quiz_agent(state: OnboardingState):
             D) [Option]
             """)
         history = trim_history(state.get("messages", []))
-        response = llm.invoke([system_prompt] + history)
+        response = generate_response([system_prompt] + history)
 
         final_text = response.content + "\n\n**Please reply with your 5 answers (for example: 1A, 2B, 3C, 4D, 5A).**"
         return {"messages": [AIMessage(content=final_text)], "current_step": "end"}
@@ -636,7 +604,7 @@ def sales_quiz_agent(state: OnboardingState):
         """)
 
         history = trim_history(state.get("messages", []))
-        response = llm.invoke([system_prompt] + history)
+        response = generate_response([system_prompt] + history)
         text = response.content
 
         # Progression Logic
@@ -726,7 +694,7 @@ Welcome to your final test. We are going to simulate a live sales call. There is
             "**Congratulations! You have officially completed the CSL Sales Training Certification!** You are now ready for the floor. (If you ever want to warm up before a real call, just type `/practice` to run another simulation)."
             """)
             history = trim_history(state.get("messages", []))
-            feedback = llm.invoke([system_prompt] + history)
+            feedback = generate_response([system_prompt] + history)
 
             # Move them to "graduated" status
             return {"messages": [feedback], "current_step": "end", "sales_module": "graduated", "sales_part": 0}
@@ -748,7 +716,7 @@ Welcome to your final test. We are going to simulate a live sales call. There is
 
             # Use the new sliding window for consistent history across nodes
             history = trim_history(state.get("messages", []), limit=10)
-            response = roleplay_llm.invoke([system_prompt] + history)
+            response = generate_response([system_prompt] + history, temperature=0.7)
 
             return {"messages": [response], "current_step": "end", "sales_part": 2}
 
@@ -761,15 +729,11 @@ Welcome to your final test. We are going to simulate a live sales call. There is
 # ==========================================
 # 5. THE NEW SMART ROUTER (INTENT CLASSIFIER)
 # ==========================================
-router_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.0)
-
 class IntentRouter(BaseModel):
     """Determine the user's core intent to route them to the correct node."""
     intent: str = Field(
         description="The user's intent. Must be exactly one of: 'continue_module', 'ask_question', 'skip_quiz', 'start_roleplay'."
     )
-
-structured_router_llm = router_llm.with_structured_output(IntentRouter)
 
 def route_intent_node(state: OnboardingState):
     """The first node in the graph. Classifies intent WITH robust context."""
@@ -804,10 +768,10 @@ def route_intent_node(state: OnboardingState):
     Output ONLY the exact intent string.
     """
     
-    result = structured_router_llm.invoke([
+    result = generate_response([
         SystemMessage(content=system_prompt),
         HumanMessage(content=context_text)
-    ])
+    ], output_schema=IntentRouter)
     
     print(f"🚀 ROUTER DECISION: {result.intent}")
     

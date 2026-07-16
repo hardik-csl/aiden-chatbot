@@ -1,0 +1,298 @@
+import logging
+import os
+from dataclasses import dataclass, replace
+from typing import Any, Iterable
+
+import httpx
+from langchain_core.messages import BaseMessage, AIMessage
+
+try:
+    from langchain_openai import ChatOpenAI
+except Exception:  # pragma: no cover - optional dependency surface
+    ChatOpenAI = None
+
+try:
+    from openai import (
+        APIConnectionError,
+        APITimeoutError,
+        APIStatusError,
+        AuthenticationError,
+        BadRequestError,
+        ConflictError,
+        InternalServerError,
+        NotFoundError,
+        PermissionDeniedError,
+        RateLimitError,
+        UnprocessableEntityError,
+    )
+except Exception:  # pragma: no cover - optional dependency surface
+    class _OpenAIBaseError(Exception):
+        pass
+
+    class APIConnectionError(_OpenAIBaseError):
+        pass
+
+    class APITimeoutError(_OpenAIBaseError):
+        pass
+
+    class APIStatusError(_OpenAIBaseError):
+        pass
+
+    class AuthenticationError(_OpenAIBaseError):
+        pass
+
+    class BadRequestError(_OpenAIBaseError):
+        pass
+
+    class ConflictError(_OpenAIBaseError):
+        pass
+
+    class InternalServerError(_OpenAIBaseError):
+        pass
+
+    class NotFoundError(_OpenAIBaseError):
+        pass
+
+    class PermissionDeniedError(_OpenAIBaseError):
+        pass
+
+    class RateLimitError(_OpenAIBaseError):
+        pass
+
+    class UnprocessableEntityError(_OpenAIBaseError):
+        pass
+
+try:
+    from ..config import get_gemini_settings, get_openai_settings
+except ImportError:  # pragma: no cover - allows direct top-level imports in tests
+    from config import get_gemini_settings, get_openai_settings
+
+try:
+    from langchain_google_genai import ChatGoogleGenerativeAI
+except Exception:  # pragma: no cover - optional dependency surface
+    ChatGoogleGenerativeAI = None
+
+try:
+    from google.api_core import exceptions as google_exceptions
+except Exception:  # pragma: no cover - optional dependency surface
+    google_exceptions = None
+
+
+_logger = logging.getLogger(__name__)
+
+
+class LLMConfigurationError(RuntimeError):
+    """Raised when required provider configuration is missing or invalid."""
+
+
+class LLMProviderError(RuntimeError):
+    """Raised when all enabled providers fail for transient reasons."""
+
+
+@dataclass(frozen=True)
+class LLMSettings:
+    openai_api_key: str | None
+    openai_model: str
+    gemini_api_key: str | None
+    gemini_model: str
+
+
+_DEFAULT_SETTINGS = LLMSettings(
+    openai_api_key=get_openai_settings()["api_key"],
+    openai_model=get_openai_settings()["model"],
+    gemini_api_key=get_gemini_settings()["api_key"],
+    gemini_model=get_gemini_settings()["model"],
+)
+
+
+def get_llm_settings() -> LLMSettings:
+    return _DEFAULT_SETTINGS
+
+
+def set_llm_settings(
+    *,
+    openai_api_key: str | None = None,
+    openai_model: str | None = None,
+    gemini_api_key: str | None = None,
+    gemini_model: str | None = None,
+) -> None:
+    """Override the in-process provider configuration."""
+    global _DEFAULT_SETTINGS
+    _DEFAULT_SETTINGS = replace(
+        _DEFAULT_SETTINGS,
+        openai_api_key=_DEFAULT_SETTINGS.openai_api_key if openai_api_key is None else openai_api_key,
+        openai_model=_DEFAULT_SETTINGS.openai_model if openai_model is None else openai_model,
+        gemini_api_key=_DEFAULT_SETTINGS.gemini_api_key if gemini_api_key is None else gemini_api_key,
+        gemini_model=_DEFAULT_SETTINGS.gemini_model if gemini_model is None else gemini_model,
+    )
+
+
+def _invoke_chat_model(chat_model: Any, messages: Iterable[BaseMessage], output_schema: Any = None):
+    runnable = chat_model.with_structured_output(output_schema) if output_schema else chat_model
+    return runnable.invoke(list(messages))
+
+
+def _status_code_for_exception(exc: Exception) -> int | None:
+    for attr in ("status_code", "code"):
+        value = getattr(exc, attr, None)
+        if isinstance(value, int):
+            return value
+        if hasattr(value, "value") and isinstance(value.value, int):
+            return value.value
+    response = getattr(exc, "response", None)
+    if response is not None:
+        value = getattr(response, "status_code", None)
+        if isinstance(value, int):
+            return value
+    return None
+
+
+def _has_transient_cause(exc: Exception) -> bool:
+    current = exc
+    while current is not None:
+        if isinstance(
+            current,
+            (
+                httpx.TimeoutException,
+                httpx.NetworkError,
+            ),
+        ):
+            return True
+        current = getattr(current, "__cause__", None) or getattr(current, "__context__", None)
+    return False
+
+
+def _available_exception_classes(*classes: Any) -> tuple[type[BaseException], ...]:
+    return tuple(cls for cls in classes if isinstance(cls, type) and issubclass(cls, BaseException))
+
+
+def _is_openai_configuration_error(exc: Exception) -> bool:
+    return isinstance(
+        exc,
+        (
+            BadRequestError,
+            AuthenticationError,
+            PermissionDeniedError,
+            NotFoundError,
+            UnprocessableEntityError,
+            ConflictError,
+        ),
+    )
+
+
+def _is_openai_transient_error(exc: Exception) -> bool:
+    if isinstance(exc, (RateLimitError, APITimeoutError, APIConnectionError, InternalServerError)):
+        return True
+    if isinstance(exc, APIStatusError):
+        status_code = getattr(exc, "status_code", None)
+        return status_code in {429, 500, 502, 503, 504}
+    if isinstance(exc, (httpx.TimeoutException, httpx.NetworkError)):
+        return True
+    if _has_transient_cause(exc):
+        return True
+    status_code = _status_code_for_exception(exc)
+    return status_code in {429, 500, 502, 503, 504}
+
+
+def _is_gemini_configuration_error(exc: Exception) -> bool:
+    if google_exceptions is None:
+        return False
+    config_errors = _available_exception_classes(
+        getattr(google_exceptions, "InvalidArgument", None),
+        getattr(google_exceptions, "Unauthenticated", None),
+        getattr(google_exceptions, "PermissionDenied", None),
+        getattr(google_exceptions, "FailedPrecondition", None),
+        getattr(google_exceptions, "NotFound", None),
+    )
+    return isinstance(exc, config_errors)
+
+
+def _is_gemini_transient_error(exc: Exception) -> bool:
+    if google_exceptions is None:
+        return _has_transient_cause(exc)
+
+    transient_errors = _available_exception_classes(
+        getattr(google_exceptions, "TooManyRequests", None),
+        getattr(google_exceptions, "ServiceUnavailable", None),
+        getattr(google_exceptions, "DeadlineExceeded", None),
+        getattr(google_exceptions, "InternalServerError", None),
+        getattr(google_exceptions, "GatewayTimeout", None),
+    )
+    if isinstance(exc, transient_errors):
+        return True
+    status_code = _status_code_for_exception(exc)
+    return status_code in {429, 500, 502, 503, 504} or _has_transient_cause(exc)
+
+
+def call_openai(messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None, settings: LLMSettings | None = None):
+    settings = settings or get_llm_settings()
+    if not settings.openai_api_key:
+        raise LLMConfigurationError("OpenAI API key is not configured.")
+    if ChatOpenAI is None:
+        raise LLMConfigurationError("OpenAI support is not installed.")
+
+    chat_model = ChatOpenAI(
+        model=model or settings.openai_model,
+        temperature=temperature,
+        openai_api_key=settings.openai_api_key,
+    )
+    return _invoke_chat_model(chat_model, messages, output_schema)
+
+
+def call_gemini(messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None, settings: LLMSettings | None = None):
+    settings = settings or get_llm_settings()
+    if not settings.gemini_api_key:
+        raise LLMConfigurationError("Gemini API key is not configured.")
+    if ChatGoogleGenerativeAI is None:
+        raise LLMConfigurationError("Gemini support is not installed.")
+
+    chat_model = ChatGoogleGenerativeAI(
+        model=model or settings.gemini_model,
+        temperature=temperature,
+        google_api_key=settings.gemini_api_key,
+    )
+    return _invoke_chat_model(chat_model, messages, output_schema)
+
+
+def generate_response(
+    messages: Iterable[BaseMessage],
+    *,
+    temperature: float = 0.0,
+    output_schema: Any = None,
+    openai_model: str | None = None,
+    gemini_model: str | None = None,
+    settings: LLMSettings | None = None,
+):
+    settings = settings or get_llm_settings()
+
+    try:
+        return call_openai(
+            messages,
+            temperature=temperature,
+            output_schema=output_schema,
+            model=openai_model,
+            settings=settings,
+        )
+    except Exception as exc:
+        if isinstance(exc, LLMConfigurationError) or _is_openai_configuration_error(exc):
+            raise LLMConfigurationError(str(exc)) from exc
+        if not _is_openai_transient_error(exc):
+            raise LLMConfigurationError(str(exc)) from exc
+
+        _logger.warning("OpenAI failed with a transient error, retrying with Gemini: %s", exc)
+        try:
+            return call_gemini(
+                messages,
+                temperature=temperature,
+                output_schema=output_schema,
+                model=gemini_model,
+                settings=settings,
+            )
+        except Exception as gemini_exc:
+            if isinstance(gemini_exc, LLMConfigurationError) or _is_gemini_configuration_error(gemini_exc):
+                raise LLMConfigurationError(str(gemini_exc)) from gemini_exc
+            if _is_gemini_transient_error(gemini_exc):
+                raise LLMProviderError(
+                    "Both OpenAI and Gemini are temporarily unavailable. Please try again in a moment."
+                ) from gemini_exc
+            raise LLMConfigurationError(str(gemini_exc)) from gemini_exc
