@@ -34,7 +34,7 @@
                         <field name="upload_date"/>
                         <field name="ingestion_status"/>
                         <field name="ingested"/>
-                        <field name="ingestion_error" attrs="{'invisible':[('ingestion_error','=',False)]}"/>
+                        <field name="ingestion_error" invisible="not ingestion_error"/>
                         <field name="active"/>
                     </group>
                 </sheet>
@@ -68,12 +68,6 @@
         <field name="res_model">ai.knowledge.upload.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
-    </record>
-
-    <record id="action_ai_knowledge_document" model="ir.actions.act_window">
-        <field name="name">Knowledge Base</field>
-        <field name="res_model">ai.knowledge.document</field>
-        <field name="view_mode">tree,form</field>
     </record>
 
     <record id="menu_ai_knowledge_upload" model="ir.ui.menu">

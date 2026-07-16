@@ -12,11 +12,11 @@ from config import get_openai_settings
 
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
 from langgraph.graph import StateGraph, END
-from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
+from .embeddings import SimpleHashingEmbeddings
+from .vector_store import LocalVectorStore
 from .state import OnboardingState
 
 
@@ -34,25 +34,21 @@ llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.0, openai_api_key=openai_key
 roleplay_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, openai_api_key=openai_key)
 
 # ==========================================
-# 2. CONNECT TO CHROMADB (DUAL BRAIN)
+# 2. CONNECT TO LOCAL VECTOR INDEX (DUAL BRAIN)
 # ==========================================
 current_dir = os.path.dirname(os.path.abspath(__file__))
-embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+embeddings = SimpleHashingEmbeddings()
 
-# HR Brain
 db_path = os.path.join(current_dir, "chroma_db")
-vector_db = Chroma(persist_directory=db_path, embedding_function=embeddings)
-
-# Sales Brain
 sales_db_path = os.path.join(current_dir, "chroma_db_sales")
-vector_db_sales = Chroma(persist_directory=sales_db_path, embedding_function=embeddings)
- 
-# NEW: Dynamic Department DB Mapping (Extensible)
-DEPT_DB_MAP = {
-    "sales_odoo": vector_db_sales,
-    "sales_sfdc": vector_db_sales,
-    # "it_support": it_db, # Easily add more here
-}
+
+
+def _load_hr_store() -> LocalVectorStore:
+    return LocalVectorStore.load(db_path, embeddings)
+
+
+def _load_sales_store() -> LocalVectorStore:
+    return LocalVectorStore.load(sales_db_path, embeddings)
 
 
 def get_smart_pool_context(query: str, state: OnboardingState) -> str:
@@ -64,20 +60,20 @@ def get_smart_pool_context(query: str, state: OnboardingState) -> str:
     4. Deduplicates and returns Top 3 overall chunks
     """
     track = state.get("department_track", "unassigned")
-    dept_db = DEPT_DB_MAP.get(track)
+    dept_db = _load_sales_store() if "sales" in track else None
     
     # Pool to store (Document, score) tuples
     pool = []
     
     # 1. Search HR DB (Base)
-    hr_results = vector_db.similarity_search_with_score(query, k=3)
+    hr_results = _load_hr_store().similarity_search_with_score(query, k=3)
     pool.extend(hr_results)
     
     # 2. Search Dept DB (if exists)
     if dept_db:
         search_kwargs = {"k": 3}
         # Apply track filter if using the shared Sales DB to prevent cross-track noise
-        if dept_db == vector_db_sales:
+        if dept_db is not None:
             track_clean = track.replace("sales_", "")
             search_kwargs["filter"] = {"track": {"$in": [track_clean, "general"]}}
         
@@ -103,7 +99,7 @@ def get_smart_pool_context(query: str, state: OnboardingState) -> str:
 
 
 def get_rag_context(query: str) -> str:
-    docs = vector_db.similarity_search(query, k=4)
+    docs = _load_hr_store().similarity_search(query, k=4)
     return "\n".join([doc.page_content for doc in docs])
 
 
@@ -116,7 +112,7 @@ def get_sales_context(query: str, track: str, doc_type: str = "teaching") -> str
             {"type": {"$eq": doc_type}}
         ]
     }
-    docs = vector_db_sales.similarity_search(query, k=10, filter=filter_dict)
+    docs = _load_sales_store().similarity_search(query, k=10, filter=filter_dict)
     return "\n".join([doc.page_content for doc in docs])
 
 
@@ -531,7 +527,7 @@ def sales_quiz_agent(state: OnboardingState):
     current_module_lessons.reverse()
     exact_teaching_text = "\n\n".join(current_module_lessons)
 
-    # Safety fallback: If history was wiped, use ChromaDB
+    # Safety fallback: If history was wiped, use the local knowledge index.
     if not exact_teaching_text.strip():
         lesson_topics = "\n".join(LESSON_PLANS.get(module, [f"Module {module}"]))
         exact_teaching_text = get_sales_context(lesson_topics, track)

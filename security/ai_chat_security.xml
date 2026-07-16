@@ -38,7 +38,7 @@
         <record id="module_category_open_ai" model="ir.module.category">
             <field name="name">CSl LLM Group</field>
             <field name="description">Access control for CSL LLM features</field>
-            <field name="sequence">15"/>
+            <field name="sequence">15</field>
         </record>
 
         <record id="group_open_ai_employee" model="res.groups">

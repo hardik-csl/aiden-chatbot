@@ -1,8 +1,21 @@
 import os
+import sys
+import shutil
+from pathlib import Path
 from langchain_community.document_loaders import PyPDFLoader, TextLoader, Docx2txtLoader, CSVLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import HuggingFaceEmbeddings
-from langchain_chroma import Chroma
+
+# Make the package importable when this file is executed as a standalone script.
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+try:
+    from mentor_brain.embeddings import SimpleHashingEmbeddings
+    from mentor_brain.vector_store import LocalVectorStore
+except ModuleNotFoundError:  # pragma: no cover - standalone script fallback
+    from embeddings import SimpleHashingEmbeddings
+    from vector_store import LocalVectorStore
 
 
 def build_sales_vector_db():
@@ -79,11 +92,12 @@ def build_sales_vector_db():
     print(f"Created {len(chunks)} text chunks.")
 
     print("\n3. Generating embeddings and saving to Sales ChromaDB...")
-    embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+    embeddings = SimpleHashingEmbeddings()
 
     # NEW: We save this in a completely separate database folder called "chroma_db_sales"
     db_path = os.path.join(current_dir, "chroma_db_sales")
-    vector_db = Chroma.from_documents(
+    shutil.rmtree(db_path, ignore_errors=True)
+    LocalVectorStore.from_documents(
         documents=chunks,
         embedding=embeddings,
         persist_directory=db_path
