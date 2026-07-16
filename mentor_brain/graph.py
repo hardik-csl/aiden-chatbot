@@ -31,7 +31,7 @@ openrouter_settings = get_openrouter_settings()
 # The standard teaching and routing model (Temperature 0 for strict accuracy)
 # Using OpenRouter free tier — drop-in replacement via OpenAI-compatible base_url
 llm = ChatOpenAI(
-    model="meta-llama/llama-3.3-70b-instruct:free",
+    model="google/gemma-4-31b-it:free",
     temperature=0.0,
     openai_api_key=openrouter_settings["api_key"],
     base_url=openrouter_settings["base_url"],
