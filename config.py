@@ -37,3 +37,11 @@ def get_openai_settings():
     return {
         "api_key": os.environ.get("OPENAI_API_KEY"),
     }
+
+
+def get_openrouter_settings():
+    """Return OpenRouter settings from the environment."""
+    return {
+        "api_key": os.environ.get("OPENROUTER_API_KEY"),
+        "base_url": "https://openrouter.ai/api/v1",
+    }

@@ -8,7 +8,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from config import get_openai_settings
+from config import get_openai_settings, get_openrouter_settings
 
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
 from langgraph.graph import StateGraph, END
@@ -26,12 +26,24 @@ from .state import OnboardingState
 # Environment variables loaded from .env (see shared config helper)
 openai_key = get_openai_settings()["api_key"]
 groq_key = os.environ.get("GROQ_API_KEY")
+openrouter_settings = get_openrouter_settings()
 
 # The standard teaching and routing model (Temperature 0 for strict accuracy)
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.0, openai_api_key=openai_key)
+# Using OpenRouter free tier — drop-in replacement via OpenAI-compatible base_url
+llm = ChatOpenAI(
+    model="meta-llama/llama-3.3-70b-instruct:free",
+    temperature=0.0,
+    openai_api_key=openrouter_settings["api_key"],
+    base_url=openrouter_settings["base_url"],
+)
 
 # The creative Roleplay Simulator model (Temperature 0.7 for personality)
-roleplay_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7, openai_api_key=openai_key)
+roleplay_llm = ChatOpenAI(
+    model="meta-llama/llama-3.3-70b-instruct:free",
+    temperature=0.7,
+    openai_api_key=openrouter_settings["api_key"],
+    base_url=openrouter_settings["base_url"],
+)
 
 # ==========================================
 # 2. CONNECT TO CHROMADB (DUAL BRAIN)
@@ -742,7 +754,12 @@ Welcome to your final test. We are going to simulate a live sales call. There is
 # ==========================================
 # 5. THE NEW SMART ROUTER (INTENT CLASSIFIER)
 # ==========================================
-router_llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.0)
+router_llm = ChatOpenAI(
+    model="meta-llama/llama-3.3-70b-instruct:free",
+    temperature=0.0,
+    openai_api_key=openrouter_settings["api_key"],
+    base_url=openrouter_settings["base_url"],
+)
 
 class IntentRouter(BaseModel):
     """Determine the user's core intent to route them to the correct node."""
