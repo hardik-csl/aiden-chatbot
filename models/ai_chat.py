@@ -4,12 +4,6 @@ import tempfile
 import logging
 import threading
 from datetime import datetime, timedelta
-from dotenv import load_dotenv
-
-# Load environment variables BEFORE importing LangChain components
-current_dir = os.path.dirname(os.path.abspath(__file__))
-env_path = os.path.join(os.path.dirname(current_dir), 'mentor_brain', '.env')
-load_dotenv(env_path)
 
 from openai import OpenAI
 from livekit.api import AccessToken, VideoGrants
@@ -20,7 +14,7 @@ from odoo import models, fields, api, _
 from langchain_core.messages import HumanMessage, AIMessage
 
 try:
-    from ..config import get_livekit_settings, get_openai_settings
+    from ..config import get_livekit_settings, get_openai_settings, load_project_env
     from ..mentor_brain.graph import app_graph
     from ..services.llm_service import (
         LLMConfigurationError,
@@ -28,6 +22,7 @@ try:
         set_llm_settings,
     )
 except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
+    from config import load_project_env
     from config import get_livekit_settings, get_openai_settings
     from mentor_brain.graph import app_graph
     from services.llm_service import (
@@ -35,6 +30,8 @@ except ImportError:  # pragma: no cover - allows direct top-level imports in tes
         LLMProviderError,
         set_llm_settings,
     )
+
+load_project_env()
 
 # ============================================================
 # PER-USER PROCESSING LOCKS (Backend Double-Fire Prevention)

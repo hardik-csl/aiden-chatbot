@@ -1,10 +1,12 @@
 import os
-from dotenv import load_dotenv
 
-# 1. Force Python to read the .env file BEFORE importing LangChain/LangGraph
-current_dir = os.path.dirname(os.path.abspath(__file__))
-env_path = os.path.join(current_dir, '.env')
-load_dotenv(env_path)
+try:
+    from ..config import load_project_env
+except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
+    from config import load_project_env
+
+# 1. Load repo env files BEFORE importing LangChain/LangGraph settings
+load_project_env()
 
 from typing import Annotated, TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage

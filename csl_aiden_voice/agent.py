@@ -3,12 +3,16 @@ import asyncio
 import logging
 import json
 import xmlrpc.client
-from dotenv import load_dotenv
 from livekit.agents import JobContext, JobRequest, WorkerOptions, cli, llm, AutoSubscribe
 from livekit.agents.pipeline import VoicePipelineAgent
 from livekit.plugins import openai, silero
 
-load_dotenv()
+try:
+    from config import load_project_env
+except ImportError:  # pragma: no cover - allows direct execution from package contexts
+    from ..config import load_project_env
+
+load_project_env()
 
 # --- HARDCODED ODOO CREDENTIALS FROM SENIOR DEV'S SERVER ---
 ODOO_URL = 'https://cslforce.com/'

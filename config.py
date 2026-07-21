@@ -1,16 +1,34 @@
 import os
 from pathlib import Path
 
-try:
-    from dotenv import load_dotenv
-except ImportError:  # pragma: no cover - optional dependency in some environments
-    def load_dotenv(*_args, **_kwargs):
-        return False
-
-
 ROOT_DIR = Path(__file__).resolve().parent
-ENV_PATH = ROOT_DIR / "mentor_brain" / ".env"
-load_dotenv(ENV_PATH)
+
+
+def _load_env_file(path: Path, *, override: bool = False) -> None:
+    """Load a simple KEY=VALUE env file without requiring python-dotenv."""
+    if not path.exists():
+        return
+
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("'").strip('"')
+        if not key:
+            continue
+        if override or not os.environ.get(key):
+            os.environ[key] = value
+
+
+def load_project_env() -> None:
+    """Load repo-local env files in a deterministic order."""
+    _load_env_file(ROOT_DIR / "mentor_brain" / ".env", override=False)
+    _load_env_file(ROOT_DIR / "csl_aiden_voice" / ".env", override=False)
+
+
+load_project_env()
 
 
 def get_odoo_connection_settings():
