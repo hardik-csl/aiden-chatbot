@@ -320,6 +320,13 @@ def _is_openai_configuration_error(exc: Exception) -> bool:
     )
 
 
+def _is_openai_auth_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    if "invalid_api_key" in text or "incorrect api key" in text or "api key is not configured" in text:
+        return True
+    return isinstance(exc, AuthenticationError)
+
+
 def _is_openai_transient_error(exc: Exception) -> bool:
     if isinstance(exc, (RateLimitError, APITimeoutError, APIConnectionError, InternalServerError)):
         return True
@@ -448,6 +455,25 @@ def generate_response(
             settings=settings,
         )
     except Exception as exc:
+        if _is_openai_auth_error(exc):
+            _logger.warning("OpenAI API key rejected, retrying with Gemini: %s", exc)
+            try:
+                return call_gemini(
+                    messages,
+                    temperature=temperature,
+                    output_schema=output_schema,
+                    model=gemini_model,
+                    settings=settings,
+                )
+            except Exception as gemini_exc:
+                if isinstance(gemini_exc, LLMConfigurationError) or _is_gemini_configuration_error(gemini_exc):
+                    raise LLMConfigurationError(str(gemini_exc)) from gemini_exc
+                if _is_gemini_transient_error(gemini_exc):
+                    raise LLMProviderError(
+                        "Both OpenAI and Gemini are temporarily unavailable. Please try again in a moment."
+                    ) from gemini_exc
+                raise LLMConfigurationError(str(gemini_exc)) from gemini_exc
+
         if isinstance(exc, LLMConfigurationError) or _is_openai_configuration_error(exc):
             raise LLMConfigurationError(str(exc)) from exc
         if not _is_openai_transient_error(exc):

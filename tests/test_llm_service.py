@@ -90,6 +90,18 @@ class LLMServiceTests(unittest.TestCase):
 
         gemini_call.assert_not_called()
 
+    def test_generate_response_falls_back_to_gemini_on_invalid_openai_key(self):
+        error = llm_service.LLMConfigurationError(
+            "Error code: 401 - {'error': {'message': 'Incorrect API key provided', 'code': 'invalid_api_key'}}"
+        )
+
+        with patch.object(llm_service, "call_openai", side_effect=error), \
+             patch.object(llm_service, "call_gemini", return_value=AIMessage(content="gemini response")) as gemini_call:
+            response = llm_service.generate_response([AIMessage(content="hello")])
+
+        self.assertEqual(response.content, "gemini response")
+        self.assertTrue(gemini_call.called)
+
     def test_generate_response_raises_provider_error_when_both_providers_are_transiently_unavailable(self):
         with patch.object(llm_service, "call_openai", side_effect=RuntimeError("temporary")), \
              patch.object(llm_service, "_is_openai_transient_error", return_value=True), \
