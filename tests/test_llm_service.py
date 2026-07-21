@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from langchain_core.messages import AIMessage
 import httpx
+from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -14,6 +15,9 @@ from services import llm_service
 
 
 class LLMServiceTests(unittest.TestCase):
+    class IntentRouter(BaseModel):
+        intent: str
+
     def test_call_gemini_uses_direct_sdk_when_available(self):
         class _Response:
             text = "gemini response"
@@ -38,6 +42,34 @@ class LLMServiceTests(unittest.TestCase):
             response = llm_service.call_gemini([AIMessage(content="hello")])
 
         self.assertEqual(response.content, "gemini response")
+
+    def test_call_gemini_accepts_plain_string_for_single_field_schema(self):
+        class _Response:
+            text = "continue_module"
+
+        class _Models:
+            def generate_content(self, **kwargs):
+                self.kwargs = kwargs
+                return _Response()
+
+        class _Client:
+            def __init__(self, api_key):
+                self.api_key = api_key
+                self.models = _Models()
+
+        fake_genai = SimpleNamespace(
+            Client=_Client,
+            types=SimpleNamespace(GenerateContentConfig=lambda **kwargs: kwargs),
+        )
+
+        with patch.object(llm_service, "google_genai", fake_genai), \
+             patch.object(llm_service, "ChatGoogleGenerativeAI", None):
+            response = llm_service.call_gemini(
+                [AIMessage(content="hello")],
+                output_schema=self.IntentRouter,
+            )
+
+        self.assertEqual(response.intent, "continue_module")
 
     def test_call_openai_uses_http_fallback_when_sdk_missing(self):
         class _Response:

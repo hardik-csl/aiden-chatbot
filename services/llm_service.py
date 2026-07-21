@@ -167,8 +167,32 @@ def _structured_output_instruction(output_schema: Any) -> str:
     return "Return ONLY valid JSON. Do not include markdown, code fences, or extra text."
 
 
+def _structured_output_field_names(output_schema: Any) -> list[str]:
+    if hasattr(output_schema, "model_fields"):
+        return list(output_schema.model_fields.keys())
+    if hasattr(output_schema, "__annotations__"):
+        return list(output_schema.__annotations__.keys())
+    return []
+
+
 def _coerce_structured_response(output_schema: Any, content: str):
-    payload = json.loads(content)
+    try:
+        payload = json.loads(content)
+    except Exception:
+        payload = content
+
+    field_names = _structured_output_field_names(output_schema)
+    if isinstance(payload, str):
+        if len(field_names) == 1:
+            payload = {field_names[0]: payload}
+        else:
+            raise RuntimeError("Structured output must be a JSON object, not a plain string.")
+    elif not isinstance(payload, dict):
+        if len(field_names) == 1 and payload is not None:
+            payload = {field_names[0]: payload}
+        else:
+            raise RuntimeError("Structured output must be a JSON object.")
+
     if hasattr(output_schema, "model_validate"):
         return output_schema.model_validate(payload)
     return output_schema(**payload)
@@ -379,7 +403,6 @@ def _call_gemini_sdk(
     config_kwargs: dict[str, Any] = {"temperature": temperature}
     if output_schema:
         config_kwargs["responseMimeType"] = "application/json"
-        config_kwargs["responseSchema"] = output_schema
     config = google_genai.types.GenerateContentConfig(**config_kwargs)
     response = client.models.generate_content(
         model=model or settings.gemini_model,
