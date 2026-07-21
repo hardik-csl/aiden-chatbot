@@ -87,9 +87,19 @@ export class AIChatView extends Component {
     toggleSidebar() { this.state.isSidebarOpen = !this.state.isSidebarOpen; }
 
     renderMarkdown(text) {
-        if (typeof marked === 'undefined') return text;
-        try { return markup(marked.parse(text.replace(/\n/g, '  \n'))); }
-        catch (e) { return text; }
+        const safeText = this._normalizeText(text);
+        if (typeof marked === 'undefined') return safeText;
+        try {
+            return markup(marked.parse(safeText.replace(/\n/g, '  \n')));
+        }
+        catch (e) {
+            return safeText;
+        }
+    }
+
+    _normalizeText(value) {
+        if (value === null || value === undefined) return "";
+        return typeof value === "string" ? value : String(value);
     }
 
     _loadMarkedLibrary() {
@@ -126,9 +136,9 @@ export class AIChatView extends Component {
             if (messages.length === 0) {
                 await this.orm.call("ai.chat.session", "action_get_and_save_greeting", [[sessionId[0]]]);
                 const newMessages = await this.orm.searchRead("ai.chat.message", [['session_id', '=', sessionId[0]]], ["content", "role"]);
-                this.state.messages = newMessages.map(m => ({ ...m, displayContent: this.renderMarkdown(m.content) }));
+                this.state.messages = newMessages.map(m => ({ ...m, content: this._normalizeText(m.content) }));
             } else {
-                this.state.messages = messages.map(m => ({ ...m, displayContent: this.renderMarkdown(m.content) }));
+                this.state.messages = messages.map(m => ({ ...m, content: this._normalizeText(m.content) }));
             }
             
             this._scrollToBottom();
@@ -209,7 +219,7 @@ export class AIChatView extends Component {
                     if (!this.state.messages.find(m => m.id === 'thinking-bubble')) {
                         this.state.messages.push({
                             id: 'thinking-bubble', role: 'ai',
-                            displayContent: this.renderMarkdown("\ud83e\udd14 \ud83d\udcad")
+                            content: "\ud83e\udd14 \ud83d\udcad"
                         });
                         this._scrollToBottom();
                     }
@@ -226,12 +236,12 @@ export class AIChatView extends Component {
                 }
                 else if (data.role === 'ai') {
                     this.state.messages = this.state.messages.filter(m => m.id !== 'thinking-bubble');
-                    this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', displayContent: this.renderMarkdown(data.text) });
+                    this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeText(data.text) });
                     this._scrollToBottom();
                     this._focusInput();
                 }
                 else if (data.role === 'user') {
-                    this.state.messages.push({ id: Date.now() + Math.random(), role: 'user', displayContent: this.renderMarkdown(data.text) });
+                    this.state.messages.push({ id: Date.now() + Math.random(), role: 'user', content: this._normalizeText(data.text) });
                     this._scrollToBottom();
                     this._focusInput();
                 }
@@ -255,7 +265,7 @@ export class AIChatView extends Component {
             try { await this.room.localParticipant.setMicrophoneEnabled(false); } catch(e) {}
         }
         
-        this.state.messages.push({ id: Date.now(), role: 'user', displayContent: text });
+        this.state.messages.push({ id: Date.now(), role: 'user', content: text });
         this._scrollToBottom();
         this.state.agentState = 'thinking';
         
@@ -264,7 +274,7 @@ export class AIChatView extends Component {
             // Text mode: always return to idle, never re-enable mic
             if (this.state.agentState === 'thinking') this.state.agentState = 'idle';
             if (response && response.ai_text) {
-                this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', displayContent: this.renderMarkdown(response.ai_text) });
+                this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeText(response.ai_text) });
                 this._scrollToBottom();
                 this._focusInput();
             }

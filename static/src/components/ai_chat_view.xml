@@ -101,7 +101,7 @@
                                     <div t-attf-class="message-box-content #{m.role == 'user' ? 'text-end' : 'text-start'}">
                                         <div class="fw-bold small text-uppercase text-muted mb-1 opacity-75 px-2" t-esc="m.role == 'user' ? state.userName : 'Aiden'"/>
                                         <div t-attf-class="markdown-body p-3 shadow-sm #{m.role == 'user' ? 'user-bubble-pro' : 'ai-bubble-pro'}" style="font-size: 1rem; border-radius: 20px; text-align: left;">
-                                            <t t-out="m.displayContent"/>
+                                            <t t-out="this.renderMarkdown(m.content)"/>
                                         </div>
                                     </div>
                                 </div>
