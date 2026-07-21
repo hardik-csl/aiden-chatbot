@@ -20,7 +20,7 @@
         <field name="arch" type="xml">
             <form string="Knowledge Document">
                 <header>
-                    <button name="action_ingest_document" type="object" string="Re-ingest" class="oe_highlight" groups="odoo_openai_chat.group_open_ai_user"/>
+                    <button name="action_ingest_document" type="object" string="Re-ingest" class="oe_highlight" groups="odoo_openai_chat.group_open_ai_admin"/>
                 </header>
                 <sheet>
                     <group>
@@ -56,7 +56,7 @@
                     </group>
                 </sheet>
                 <footer>
-                    <button name="action_upload_documents" type="object" string="Upload" class="oe_highlight" groups="odoo_openai_chat.group_open_ai_user"/>
+                    <button name="action_upload_documents" type="object" string="Upload" class="oe_highlight" groups="odoo_openai_chat.group_open_ai_admin"/>
                     <button string="Cancel" class="btn-secondary" special="cancel"/>
                 </footer>
             </form>
@@ -76,12 +76,12 @@
         <field name="view_mode">tree,form</field>
     </record>
 
-    <menuitem id="menu_ai_knowledge_documents" name="Knowledge Base" parent="menu_ai_root" action="action_ai_knowledge_document" groups="odoo_openai_chat.group_open_ai_user"/>
+    <menuitem id="menu_ai_knowledge_documents" name="Knowledge Base" parent="menu_ai_root" action="action_ai_knowledge_document" groups="odoo_openai_chat.group_open_ai_admin"/>
 
     <record id="menu_ai_knowledge_upload" model="ir.ui.menu">
         <field name="name">Upload Documents</field>
         <field name="parent_id" ref="odoo_openai_chat.menu_ai_knowledge_documents"/>
         <field name="action" ref="action_ai_knowledge_upload_wizard"/>
-        <field name="groups_id" eval="[(4, ref('odoo_openai_chat.group_open_ai_user'))]"/>
+        <field name="groups_id" eval="[(4, ref('odoo_openai_chat.group_open_ai_admin'))]"/>
     </record>
 </odoo>

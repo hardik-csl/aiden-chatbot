@@ -19,6 +19,7 @@
         ],
     },
     'data': [
+        'security/security_groups.xml',
         'security/ir.model.access.csv',
         'security/ai_chat_security.xml',
         'views/res_config_settings_views.xml',

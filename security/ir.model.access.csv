@@ -3,5 +3,6 @@ access_ai_chat_session,ai.chat.session,model_ai_chat_session,base.group_user,1,1
 access_ai_chat_message,ai.chat.message,model_ai_chat_message,base.group_user,1,1,1,1
 access_ai_user_journey,ai.user.journey,model_ai_user_journey,base.group_user,1,1,1,1
 access_ai_learning_journey_user,access.ai.learning.journey.user,model_ai_learning_journey,base.group_user,1,1,1,1
-access_ai_knowledge_document,ai.knowledge.document,model_ai_knowledge_document,odoo_openai_chat.group_open_ai_user,1,1,1,1
-access_ai_knowledge_upload_wizard,ai.knowledge.upload.wizard,model_ai_knowledge_upload_wizard,odoo_openai_chat.group_open_ai_user,1,1,1,1
+access_ai_knowledge_document_employee,ai.knowledge.document employee,model_ai_knowledge_document,odoo_openai_chat.group_open_ai_employee,1,0,0,0
+access_ai_knowledge_document_admin,ai.knowledge.document admin,model_ai_knowledge_document,odoo_openai_chat.group_open_ai_admin,1,1,1,1
+access_ai_knowledge_upload_wizard_admin,ai.knowledge.upload.wizard admin,model_ai_knowledge_upload_wizard,odoo_openai_chat.group_open_ai_admin,1,1,1,1
