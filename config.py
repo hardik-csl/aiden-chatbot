@@ -50,21 +50,6 @@ def get_livekit_settings():
     }
 
 
-def get_openai_settings():
-    """Return OpenAI settings from the environment."""
-    return {
-        "api_key": os.environ.get("OPENAI_API_KEY"),
-        "model": os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
-    }
-
-
-def resolve_openai_api_key(configured_key: str | None) -> str | None:
-    """Prefer a plausible configured key, otherwise keep the env-loaded key."""
-    if configured_key and configured_key.startswith("sk-"):
-        return configured_key
-    return get_openai_settings()["api_key"]
-
-
 def get_gemini_settings():
     """Return Gemini settings from the environment."""
     return {

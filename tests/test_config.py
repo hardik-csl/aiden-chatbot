@@ -14,7 +14,6 @@ class ConfigTests(unittest.TestCase):
     def setUp(self):
         self._original_root = config.ROOT_DIR
         self._env_snapshot = {
-            "OPENAI_API_KEY": os.environ.get("OPENAI_API_KEY"),
             "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY"),
             "GOOGLE_API_KEY": os.environ.get("GOOGLE_API_KEY"),
         }
@@ -72,36 +71,28 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings["api_key"], "gemini-key")
         self.assertEqual(settings["model"], "gemini-2.5-flash")
 
-    def test_bad_configured_openai_key_does_not_override_env_key(self):
-        os.environ["OPENAI_API_KEY"] = "sk-env-valid"
-
-        resolved = config.resolve_openai_api_key("k-proj-invalid")
-
-        self.assertEqual(resolved, "sk-env-valid")
-
     def test_load_project_env_reads_both_repo_env_files(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_path = Path(tmp_dir)
             (tmp_path / "mentor_brain").mkdir()
             (tmp_path / "csl_aiden_voice").mkdir()
             (tmp_path / "mentor_brain" / ".env").write_text(
-                "OPENAI_API_KEY=from-mentor\nGOOGLE_API_KEY=from-mentor-google\n",
+                "GEMINI_API_KEY=from-mentor-gemini\nGOOGLE_API_KEY=from-mentor-google\n",
                 encoding="utf-8",
             )
             (tmp_path / "csl_aiden_voice" / ".env").write_text(
-                "OPENAI_API_KEY=from-voice\nGEMINI_API_KEY=from-voice-gemini\n",
+                "GEMINI_API_KEY=from-voice-gemini\n",
                 encoding="utf-8",
             )
 
-            for key in ("OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+            for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
                 os.environ.pop(key, None)
 
             config.ROOT_DIR = tmp_path
             config.load_project_env()
 
-            self.assertEqual(os.environ["OPENAI_API_KEY"], "from-mentor")
             self.assertEqual(os.environ["GOOGLE_API_KEY"], "from-mentor-google")
-            self.assertEqual(os.environ["GEMINI_API_KEY"], "from-voice-gemini")
+            self.assertEqual(os.environ["GEMINI_API_KEY"], "from-mentor-gemini")
 
 
 if __name__ == "__main__":

@@ -76,7 +76,6 @@ langchain-core==1.3.2
 langchain-google-genai==4.2.2
 langchain-groq==1.1.2
 langchain-huggingface==1.2.2
-langchain-openai==1.2.1
 langchain-protocol==0.0.12
 langchain-text-splitters==1.1.1
 langgraph==1.1.6
@@ -119,7 +118,6 @@ nvidia-nvtx==13.0.85
 oauthlib==3.3.1
 ofxparse==0.21
 onnxruntime==1.24.4
-openai==2.30.0
 openpyxl==3.1.5
 opentelemetry-api==1.40.0
 opentelemetry-exporter-otlp-proto-common==1.40.0

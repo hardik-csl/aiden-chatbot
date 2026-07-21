@@ -1,5 +1,5 @@
 {
-    'name': 'OpenAI Chat - ChatGPT Style',
+    'name': 'Gemini Chat - ChatGPT Style',
     'version': '17.0.1.0.0',
     'category': 'Productivity',
     'summary': 'Full-screen AI Chat interface with sidebar tabs',
@@ -7,7 +7,6 @@
     'depends': ['base', 'web', 'project'],
     'external_dependencies': {
         'python': [
-            'openai',
             'langchain',
             'langgraph',
             'langchain-groq',

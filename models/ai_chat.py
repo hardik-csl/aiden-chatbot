@@ -1,12 +1,7 @@
-import os
 import base64
-import tempfile
 import logging
 import threading
 from datetime import datetime, timedelta
-from types import SimpleNamespace
-
-import httpx
 
 _logger = logging.getLogger(__name__)
 
@@ -14,9 +9,14 @@ from odoo import models, fields, api, _
 from langchain_core.messages import HumanMessage, AIMessage
 
 try:
-    from openai import OpenAI
+    from google import genai as google_genai
 except Exception:  # pragma: no cover - optional dependency surface
-    OpenAI = None
+    google_genai = None
+
+try:
+    from google.genai import types as google_genai_types
+except Exception:  # pragma: no cover - optional dependency surface
+    google_genai_types = None
 
 try:
     from livekit.api import AccessToken, VideoGrants
@@ -25,75 +25,26 @@ except Exception:  # pragma: no cover - optional dependency surface
     VideoGrants = None
 
 try:
-    from ..config import get_livekit_settings, get_openai_settings, load_project_env, resolve_openai_api_key
+    from ..config import get_livekit_settings, load_project_env
     from ..mentor_brain.graph import app_graph
     from ..services.llm_service import (
         LLMConfigurationError,
         LLMProviderError,
+        get_llm_settings,
         set_llm_settings,
     )
 except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
     from config import load_project_env
-    from config import get_livekit_settings, get_openai_settings, resolve_openai_api_key
+    from config import get_livekit_settings
     from mentor_brain.graph import app_graph
     from services.llm_service import (
         LLMConfigurationError,
         LLMProviderError,
+        get_llm_settings,
         set_llm_settings,
     )
 
 load_project_env()
-
-
-class _HttpxOpenAITranscriptions:
-    def __init__(self, api_key: str):
-        self.api_key = api_key
-
-    def create(self, model: str, file):
-        file_name = getattr(file, "name", "audio.webm")
-        file_bytes = file.read()
-        response = httpx.post(
-            "https://api.openai.com/v1/audio/transcriptions",
-            headers={"Authorization": f"Bearer {self.api_key}"},
-            files={"file": (os.path.basename(file_name), file_bytes, "application/octet-stream")},
-            data={"model": model},
-            timeout=120.0,
-        )
-        response.raise_for_status()
-        payload = response.json()
-        return SimpleNamespace(text=payload.get("text", ""))
-
-
-class _HttpxOpenAISpeech:
-    def __init__(self, api_key: str):
-        self.api_key = api_key
-
-    def create(self, model: str, voice: str, input: str):
-        response = httpx.post(
-            "https://api.openai.com/v1/audio/speech",
-            headers={"Authorization": f"Bearer {self.api_key}"},
-            json={"model": model, "voice": voice, "input": input},
-            timeout=120.0,
-        )
-        response.raise_for_status()
-        return SimpleNamespace(content=response.content)
-
-
-class _HttpxOpenAIAudio:
-    def __init__(self, api_key: str):
-        self.transcriptions = _HttpxOpenAITranscriptions(api_key)
-        self.speech = _HttpxOpenAISpeech(api_key)
-
-
-class _HttpxOpenAIClient:
-    def __init__(self, api_key: str):
-        self.audio = _HttpxOpenAIAudio(api_key)
-
-
-def _build_openai_client(api_key: str):
-    if OpenAI is not None:
-        return OpenAI(api_key=api_key)
-    return _HttpxOpenAIClient(api_key)
 
 # ============================================================
 # PER-USER PROCESSING LOCKS (Backend Double-Fire Prevention)
@@ -117,6 +68,100 @@ def _get_user_lock(db_name: str, user_id: int) -> threading.Lock:
         return _USER_LOCKS[key]
 
 
+def _gemini_client():
+    settings = get_llm_settings()
+    if google_genai is None or google_genai_types is None:
+        raise LLMConfigurationError("Gemini support is not installed.")
+    if not settings.gemini_api_key:
+        raise LLMConfigurationError("Gemini API key is not configured.")
+    return google_genai.Client(api_key=settings.gemini_api_key)
+
+
+def _gemini_response_text(response) -> str:
+    text = getattr(response, "text", None)
+    if text:
+        return str(text)
+    output_text = getattr(response, "output_text", None)
+    if output_text:
+        return str(output_text)
+    candidates = getattr(response, "candidates", None) or []
+    for candidate in candidates:
+        content = getattr(candidate, "content", None)
+        parts = getattr(content, "parts", None) or []
+        for part in parts:
+            part_text = getattr(part, "text", None)
+            if part_text:
+                return str(part_text)
+    return ""
+
+
+def _gemini_audio_bytes(response) -> bytes | None:
+    output_audio = getattr(response, "output_audio", None)
+    if not output_audio:
+        candidates = getattr(response, "candidates", None) or []
+        for candidate in candidates:
+            content = getattr(candidate, "content", None)
+            parts = getattr(content, "parts", None) or []
+            for part in parts:
+                inline_data = getattr(part, "inline_data", None)
+                data = getattr(inline_data, "data", None) if inline_data else None
+                if data:
+                    return data
+        return None
+    data = getattr(output_audio, "data", None)
+    if data:
+        return data
+    return None
+
+
+def _transcribe_audio_with_gemini(audio_bytes: bytes) -> str:
+    client = _gemini_client()
+    settings = get_llm_settings()
+    prompt = (
+        "Transcribe the provided audio verbatim. Return only the transcript text. "
+        "If the audio is unclear, return [Inaudible Audio]."
+    )
+    contents = [
+        google_genai_types.Content(
+            role="user",
+            parts=[
+                google_genai_types.Part(
+                    inline_data=google_genai_types.Blob(data=audio_bytes, mime_type="audio/webm")
+                ),
+                google_genai_types.Part(text=prompt),
+            ],
+        )
+    ]
+    config = google_genai_types.GenerateContentConfig(temperature=0.0)
+    response = client.models.generate_content(
+        model=settings.gemini_model,
+        contents=contents,
+        config=config,
+    )
+    transcript = _gemini_response_text(response).strip()
+    return transcript or "[Inaudible Audio]"
+
+
+def _synthesize_audio_with_gemini(text: str) -> bytes | None:
+    client = _gemini_client()
+    settings = get_llm_settings()
+    config = google_genai_types.GenerateContentConfig(
+        temperature=0.0,
+        response_modalities=["audio"],
+        speech_config=google_genai_types.SpeechConfig(
+            voice_config=google_genai_types.VoiceConfig(
+                prebuilt_voice_config=google_genai_types.PrebuiltVoiceConfig(voice_name="kore")
+            )
+        ),
+    )
+    response = client.models.generate_content(
+        model=settings.gemini_model,
+        contents=text,
+        config=config,
+    )
+    return _gemini_audio_bytes(response)
+
+
 class AIChatSession(models.Model):
     _name = 'ai.chat.session'
     _description = 'AI Chat Session'
@@ -131,7 +176,6 @@ class AIChatSession(models.Model):
         """Load configured provider credentials into the shared provider service."""
         params = self.env['ir.config_parameter'].sudo()
         set_llm_settings(
-            openai_api_key=resolve_openai_api_key(params.get_param('odoo_openai.api_key') or None),
             gemini_api_key=params.get_param('odoo_openai.gemini_api_key') or None,
             gemini_model=params.get_param('odoo_openai.gemini_model') or None,
         )
@@ -252,29 +296,17 @@ class AIChatSession(models.Model):
 
         session = self.sudo().browse(session_id)
         user_message_str = text_prompt
-        openai_client = _build_openai_client(get_openai_settings()["api_key"])
 
         # ==========================================
         # 1. STT (Speech-to-Text) using Whisper
         # ==========================================
         if audio_base64:
             audio_data = base64.b64decode(audio_base64)
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".webm") as temp_audio:
-                temp_audio.write(audio_data)
-                temp_audio_path = temp_audio.name
-
             try:
-                with open(temp_audio_path, "rb") as audio_file:
-                    transcription = openai_client.audio.transcriptions.create(
-                        model="whisper-1",
-                        file=audio_file
-                    )
-                user_message_str = transcription.text
+                user_message_str = _transcribe_audio_with_gemini(audio_data)
             except Exception as e:
                 _logger.error("STT Error: %s", str(e))
                 user_message_str = "[Inaudible Audio]"
-            finally:
-                os.unlink(temp_audio_path)
 
         if not user_message_str:
             return {"user_text": False, "ai_text": "I didn't catch that. Could you please repeat?",
@@ -448,12 +480,9 @@ class AIChatSession(models.Model):
             response_audio_b64 = False
             if not is_livekit:
                 try:
-                    tts_response = openai_client.audio.speech.create(
-                        model="tts-1",
-                        voice="onyx",
-                        input=ai_response
-                    )
-                    response_audio_b64 = base64.b64encode(tts_response.content).decode('utf-8')
+                    tts_audio = _synthesize_audio_with_gemini(ai_response)
+                    if tts_audio:
+                        response_audio_b64 = base64.b64encode(tts_audio).decode('utf-8')
                 except Exception as e:
                     _logger.error("TTS Error: %s", str(e))
 
