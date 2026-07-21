@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from langchain_core.messages import AIMessage
+import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -31,6 +32,20 @@ class LLMServiceTests(unittest.TestCase):
 
     def test_generate_response_falls_back_to_gemini_on_transient_openai_error(self):
         with patch.object(llm_service, "call_openai", side_effect=RuntimeError("temporary")), \
+             patch.object(llm_service, "_is_openai_transient_error", return_value=True), \
+             patch.object(llm_service, "_is_openai_configuration_error", return_value=False), \
+             patch.object(llm_service, "call_gemini", return_value=AIMessage(content="gemini response")) as gemini_call:
+            response = llm_service.generate_response([AIMessage(content="hello")])
+
+        self.assertEqual(response.content, "gemini response")
+        self.assertTrue(gemini_call.called)
+
+    def test_generate_response_falls_back_to_gemini_on_openai_rate_limit(self):
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        response = httpx.Response(429, request=request, text="rate limited")
+        openai_error = httpx.HTTPStatusError("429", request=request, response=response)
+
+        with patch.object(llm_service, "call_openai", side_effect=openai_error), \
              patch.object(llm_service, "_is_openai_transient_error", return_value=True), \
              patch.object(llm_service, "_is_openai_configuration_error", return_value=False), \
              patch.object(llm_service, "call_gemini", return_value=AIMessage(content="gemini response")) as gemini_call:
