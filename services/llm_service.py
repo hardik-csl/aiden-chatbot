@@ -231,6 +231,8 @@ def _call_gemini_sdk(
     system_instruction, contents = _gemini_message_payload(messages)
     client = google_genai.Client(api_key=settings.gemini_api_key)
     config_kwargs: dict[str, Any] = {"temperature": temperature}
+    if system_instruction:
+        config_kwargs["system_instruction"] = system_instruction
     if output_schema:
         config_kwargs["responseMimeType"] = "application/json"
     config = google_genai.types.GenerateContentConfig(**config_kwargs)
@@ -238,7 +240,6 @@ def _call_gemini_sdk(
         model=model or settings.gemini_model,
         contents=contents,
         config=config,
-        system_instruction=system_instruction,
     )
     if output_schema:
         return _coerce_structured_response(output_schema, _gemini_response_text(response))
