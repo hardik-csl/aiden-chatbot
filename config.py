@@ -58,6 +58,13 @@ def get_openai_settings():
     }
 
 
+def resolve_openai_api_key(configured_key: str | None) -> str | None:
+    """Prefer a plausible configured key, otherwise keep the env-loaded key."""
+    if configured_key and configured_key.startswith("sk-"):
+        return configured_key
+    return get_openai_settings()["api_key"]
+
+
 def get_gemini_settings():
     """Return Gemini settings from the environment."""
     return {

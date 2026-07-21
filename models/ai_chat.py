@@ -25,7 +25,7 @@ except Exception:  # pragma: no cover - optional dependency surface
     VideoGrants = None
 
 try:
-    from ..config import get_livekit_settings, get_openai_settings, load_project_env
+    from ..config import get_livekit_settings, get_openai_settings, load_project_env, resolve_openai_api_key
     from ..mentor_brain.graph import app_graph
     from ..services.llm_service import (
         LLMConfigurationError,
@@ -34,7 +34,7 @@ try:
     )
 except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
     from config import load_project_env
-    from config import get_livekit_settings, get_openai_settings
+    from config import get_livekit_settings, get_openai_settings, resolve_openai_api_key
     from mentor_brain.graph import app_graph
     from services.llm_service import (
         LLMConfigurationError,
@@ -131,7 +131,7 @@ class AIChatSession(models.Model):
         """Load configured provider credentials into the shared provider service."""
         params = self.env['ir.config_parameter'].sudo()
         set_llm_settings(
-            openai_api_key=params.get_param('odoo_openai.api_key') or None,
+            openai_api_key=resolve_openai_api_key(params.get_param('odoo_openai.api_key') or None),
             gemini_api_key=params.get_param('odoo_openai.gemini_api_key') or None,
             gemini_model=params.get_param('odoo_openai.gemini_model') or None,
         )

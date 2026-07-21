@@ -72,6 +72,13 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings["api_key"], "gemini-key")
         self.assertEqual(settings["model"], "gemini-2.5-flash")
 
+    def test_bad_configured_openai_key_does_not_override_env_key(self):
+        os.environ["OPENAI_API_KEY"] = "sk-env-valid"
+
+        resolved = config.resolve_openai_api_key("k-proj-invalid")
+
+        self.assertEqual(resolved, "sk-env-valid")
+
     def test_load_project_env_reads_both_repo_env_files(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_path = Path(tmp_dir)
