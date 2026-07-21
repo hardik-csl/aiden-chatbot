@@ -2,6 +2,18 @@ import os
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+DEPRECATED_GEMINI_MODELS = {
+    "gemini-2.0-flash",
+    "gemini-2.0-flash-001",
+    "gemini-2.0-flash-lite",
+    "gemini-2.0-flash-lite-001",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-preview-05-20",
+    "gemini-2.5-flash-preview-09-25",
+    "gemini-2.5-flash-lite-preview-09-2025",
+    "gemini-2.5-flash-lite",
+}
 
 
 def _load_env_file(path: Path, *, override: bool = False) -> None:
@@ -52,7 +64,18 @@ def get_livekit_settings():
 
 def get_gemini_settings():
     """Return Gemini settings from the environment."""
+    model = os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
     return {
         "api_key": os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"),
-        "model": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
+        "model": normalize_gemini_model(model),
     }
+
+
+def normalize_gemini_model(model: str | None) -> str:
+    """Map deprecated Gemini model names to the current stable default."""
+    if not model:
+        return DEFAULT_GEMINI_MODEL
+    normalized = str(model).strip()
+    if normalized in DEPRECATED_GEMINI_MODELS:
+        return DEFAULT_GEMINI_MODEL
+    return normalized

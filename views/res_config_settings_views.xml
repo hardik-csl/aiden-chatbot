@@ -15,7 +15,7 @@
                                 </div>
                                 <div class="row mt16">
                                     <label for="gemini_model_csl" class="col-lg-3 o_light_label"/>
-                                    <field name="gemini_model_csl" placeholder="gemini-2.5-flash"/>
+                                    <field name="gemini_model_csl" placeholder="gemini-3.5-flash"/>
                                 </div>
                             </div>
                         </setting>

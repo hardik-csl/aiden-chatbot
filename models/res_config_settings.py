@@ -11,6 +11,6 @@ class ResConfigSettings(models.TransientModel):
     gemini_model_csl = fields.Char(
         string="Gemini Model",
         config_parameter='odoo_openai.gemini_model',
-        default="gemini-2.5-flash",
+        default="gemini-3.5-flash",
         help="Gemini model used for chat generation."
     )

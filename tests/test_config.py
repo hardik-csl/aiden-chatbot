@@ -60,16 +60,19 @@ class ConfigTests(unittest.TestCase):
         settings = config.get_gemini_settings()
 
         self.assertIsNone(settings["api_key"])
-        self.assertEqual(settings["model"], "gemini-2.5-flash")
+        self.assertEqual(settings["model"], "gemini-3.5-flash")
 
     def test_gemini_env_overrides_are_honored(self):
         os.environ["GEMINI_API_KEY"] = "gemini-key"
-        os.environ["GEMINI_MODEL"] = "gemini-2.5-flash"
+        os.environ["GEMINI_MODEL"] = "gemini-3.5-flash"
 
         settings = config.get_gemini_settings()
 
         self.assertEqual(settings["api_key"], "gemini-key")
-        self.assertEqual(settings["model"], "gemini-2.5-flash")
+        self.assertEqual(settings["model"], "gemini-3.5-flash")
+
+    def test_deprecated_gemini_model_is_upgraded_to_current_default(self):
+        self.assertEqual(config.normalize_gemini_model("gemini-2.5-flash"), "gemini-3.5-flash")
 
     def test_load_project_env_reads_both_repo_env_files(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

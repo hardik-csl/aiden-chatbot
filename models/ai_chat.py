@@ -25,7 +25,7 @@ except Exception:  # pragma: no cover - optional dependency surface
     VideoGrants = None
 
 try:
-    from ..config import get_livekit_settings, load_project_env
+    from ..config import get_livekit_settings, load_project_env, normalize_gemini_model
     from ..mentor_brain.graph import app_graph
     from ..services.llm_service import (
         LLMConfigurationError,
@@ -35,7 +35,7 @@ try:
     )
 except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
     from config import load_project_env
-    from config import get_livekit_settings
+    from config import get_livekit_settings, normalize_gemini_model
     from mentor_brain.graph import app_graph
     from services.llm_service import (
         LLMConfigurationError,
@@ -177,7 +177,7 @@ class AIChatSession(models.Model):
         params = self.env['ir.config_parameter'].sudo()
         set_llm_settings(
             gemini_api_key=params.get_param('odoo_openai.gemini_api_key') or None,
-            gemini_model=params.get_param('odoo_openai.gemini_model') or None,
+            gemini_model=normalize_gemini_model(params.get_param('odoo_openai.gemini_model')),
         )
 
     def _friendly_generation_error(self):
