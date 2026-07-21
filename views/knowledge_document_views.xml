@@ -1,0 +1,87 @@
+<odoo>
+    <record id="view_ai_knowledge_document_tree" model="ir.ui.view">
+        <field name="name">ai.knowledge.document.tree</field>
+        <field name="model">ai.knowledge.document</field>
+        <field name="arch" type="xml">
+            <tree string="Knowledge Documents">
+                <field name="name"/>
+                <field name="file_name"/>
+                <field name="ingestion_status"/>
+                <field name="uploaded_by"/>
+                <field name="upload_date"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_ai_knowledge_document_form" model="ir.ui.view">
+        <field name="name">ai.knowledge.document.form</field>
+        <field name="model">ai.knowledge.document</field>
+        <field name="arch" type="xml">
+            <form string="Knowledge Document">
+                <header>
+                    <button name="action_ingest_document" type="object" string="Re-ingest" class="oe_highlight" groups="odoo_openai_chat.group_open_ai_user"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="description"/>
+                        <field name="datas" filename="file_name"/>
+                        <field name="file_name" invisible="1"/>
+                        <field name="mime_type"/>
+                        <field name="file_size"/>
+                        <field name="uploaded_by"/>
+                        <field name="upload_date"/>
+                        <field name="ingestion_status"/>
+                        <field name="ingested"/>
+                        <field name="ingestion_error" invisible="not ingestion_error"/>
+                        <field name="active"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_ai_knowledge_upload_wizard_form" model="ir.ui.view">
+        <field name="name">ai.knowledge.upload.wizard.form</field>
+        <field name="model">ai.knowledge.upload.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Upload Knowledge Documents">
+                <sheet>
+                    <group>
+                        <field name="attachment_ids" widget="many2many_binary" string="Select files"/>
+                        <field name="state" readonly="1"/>
+                        <field name="progress" widget="progressbar" readonly="1"/>
+                        <field name="status_message" readonly="1"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_upload_documents" type="object" string="Upload" class="oe_highlight" groups="odoo_openai_chat.group_open_ai_user"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_knowledge_upload_wizard" model="ir.actions.act_window">
+        <field name="name">Upload Knowledge Documents</field>
+        <field name="res_model">ai.knowledge.upload.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <record id="action_ai_knowledge_document" model="ir.actions.act_window">
+        <field name="name">Knowledge Base</field>
+        <field name="res_model">ai.knowledge.document</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_ai_knowledge_documents" name="Knowledge Base" parent="menu_ai_root" action="action_ai_knowledge_document" groups="odoo_openai_chat.group_open_ai_user"/>
+
+    <record id="menu_ai_knowledge_upload" model="ir.ui.menu">
+        <field name="name">Upload Documents</field>
+        <field name="parent_id" ref="odoo_openai_chat.menu_ai_knowledge_documents"/>
+        <field name="action" ref="action_ai_knowledge_upload_wizard"/>
+        <field name="groups_id" eval="[(4, ref('odoo_openai_chat.group_open_ai_user'))]"/>
+    </record>
+</odoo>
