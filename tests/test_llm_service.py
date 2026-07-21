@@ -1,5 +1,6 @@
 import sys
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,6 +14,31 @@ from services import llm_service
 
 
 class LLMServiceTests(unittest.TestCase):
+    def test_call_gemini_uses_direct_sdk_when_available(self):
+        class _Response:
+            text = "gemini response"
+
+        class _Models:
+            def generate_content(self, **kwargs):
+                self.kwargs = kwargs
+                return _Response()
+
+        class _Client:
+            def __init__(self, api_key):
+                self.api_key = api_key
+                self.models = _Models()
+
+        fake_genai = SimpleNamespace(
+            Client=_Client,
+            types=SimpleNamespace(GenerateContentConfig=lambda **kwargs: kwargs),
+        )
+
+        with patch.object(llm_service, "google_genai", fake_genai), \
+             patch.object(llm_service, "ChatGoogleGenerativeAI", None):
+            response = llm_service.call_gemini([AIMessage(content="hello")])
+
+        self.assertEqual(response.content, "gemini response")
+
     def test_call_openai_uses_http_fallback_when_sdk_missing(self):
         class _Response:
             status_code = 200

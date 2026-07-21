@@ -74,9 +74,11 @@ except Exception:  # pragma: no cover - optional dependency surface
     ChatGoogleGenerativeAI = None
 
 try:
-    from google.api_core import exceptions as google_exceptions
+    from google import genai as google_genai
+    from google.genai import errors as google_genai_errors
 except Exception:  # pragma: no cover - optional dependency surface
-    google_exceptions = None
+    google_genai = None
+    google_genai_errors = None
 
 
 _logger = logging.getLogger(__name__)
@@ -170,6 +172,40 @@ def _coerce_structured_response(output_schema: Any, content: str):
     if hasattr(output_schema, "model_validate"):
         return output_schema.model_validate(payload)
     return output_schema(**payload)
+
+
+def _gemini_message_payload(messages: Iterable[BaseMessage]) -> tuple[str | None, list[dict[str, Any]]]:
+    system_parts: list[str] = []
+    contents: list[dict[str, Any]] = []
+    for message in messages:
+        role = getattr(message, "type", None) or getattr(message, "role", None)
+        content = _message_content(message)
+        if role == "system":
+            if content:
+                system_parts.append(content)
+            continue
+        gemini_role = "user" if role in {"human", "user"} else "model"
+        contents.append({
+            "role": gemini_role,
+            "parts": [{"text": content}],
+        })
+    system_instruction = "\n\n".join(system_parts).strip() or None
+    return system_instruction, contents
+
+
+def _gemini_response_text(response: Any) -> str:
+    text = getattr(response, "text", None)
+    if text:
+        return str(text)
+    candidates = getattr(response, "candidates", None) or []
+    for candidate in candidates:
+        content = getattr(candidate, "content", None)
+        parts = getattr(content, "parts", None) or []
+        for part in parts:
+            part_text = getattr(part, "text", None)
+            if part_text:
+                return str(part_text)
+    return ""
 
 
 def _call_openai_http(
@@ -299,33 +335,54 @@ def _is_openai_transient_error(exc: Exception) -> bool:
 
 
 def _is_gemini_configuration_error(exc: Exception) -> bool:
-    if google_exceptions is None:
+    status_code = _status_code_for_exception(exc)
+    if status_code in {400, 401, 403, 404, 422}:
+        return True
+    if google_genai_errors is None:
         return False
     config_errors = _available_exception_classes(
-        getattr(google_exceptions, "InvalidArgument", None),
-        getattr(google_exceptions, "Unauthenticated", None),
-        getattr(google_exceptions, "PermissionDenied", None),
-        getattr(google_exceptions, "FailedPrecondition", None),
-        getattr(google_exceptions, "NotFound", None),
+        getattr(google_genai_errors, "ClientError", None),
     )
     return isinstance(exc, config_errors)
 
 
 def _is_gemini_transient_error(exc: Exception) -> bool:
-    if google_exceptions is None:
-        return _has_transient_cause(exc)
-
-    transient_errors = _available_exception_classes(
-        getattr(google_exceptions, "TooManyRequests", None),
-        getattr(google_exceptions, "ServiceUnavailable", None),
-        getattr(google_exceptions, "DeadlineExceeded", None),
-        getattr(google_exceptions, "InternalServerError", None),
-        getattr(google_exceptions, "GatewayTimeout", None),
-    )
-    if isinstance(exc, transient_errors):
+    if google_genai_errors is not None and isinstance(exc, getattr(google_genai_errors, "ServerError", tuple())):
         return True
     status_code = _status_code_for_exception(exc)
     return status_code in {429, 500, 502, 503, 504} or _has_transient_cause(exc)
+
+
+def _call_gemini_sdk(
+    messages: Iterable[BaseMessage],
+    *,
+    temperature: float = 0.0,
+    output_schema: Any = None,
+    model: str | None = None,
+    settings: LLMSettings | None = None,
+):
+    settings = settings or get_llm_settings()
+    if not settings.gemini_api_key:
+        raise LLMConfigurationError("Gemini API key is not configured.")
+    if google_genai is None:
+        raise LLMConfigurationError("Gemini support is not installed.")
+
+    system_instruction, contents = _gemini_message_payload(messages)
+    client = google_genai.Client(api_key=settings.gemini_api_key)
+    config_kwargs: dict[str, Any] = {"temperature": temperature}
+    if output_schema:
+        config_kwargs["responseMimeType"] = "application/json"
+        config_kwargs["responseSchema"] = output_schema
+    config = google_genai.types.GenerateContentConfig(**config_kwargs)
+    response = client.models.generate_content(
+        model=model or settings.gemini_model,
+        contents=contents,
+        config=config,
+        system_instruction=system_instruction,
+    )
+    if output_schema:
+        return _coerce_structured_response(output_schema, _gemini_response_text(response))
+    return AIMessage(content=_gemini_response_text(response))
 
 
 def call_openai(messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None, settings: LLMSettings | None = None):
@@ -350,6 +407,14 @@ def call_openai(messages: Iterable[BaseMessage], *, temperature: float = 0.0, ou
 
 def call_gemini(messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None, settings: LLMSettings | None = None):
     settings = settings or get_llm_settings()
+    if google_genai is not None:
+        return _call_gemini_sdk(
+            messages,
+            temperature=temperature,
+            output_schema=output_schema,
+            model=model,
+            settings=settings,
+        )
     if not settings.gemini_api_key:
         raise LLMConfigurationError("Gemini API key is not configured.")
     if ChatGoogleGenerativeAI is None:
