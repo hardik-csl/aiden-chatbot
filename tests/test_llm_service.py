@@ -12,6 +12,23 @@ from services import llm_service
 
 
 class LLMServiceTests(unittest.TestCase):
+    def test_call_openai_uses_http_fallback_when_sdk_missing(self):
+        class _Response:
+            status_code = 200
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"choices": [{"message": {"content": "http response"}}]}
+
+        with patch.object(llm_service, "ChatOpenAI", None), \
+             patch.object(llm_service.httpx, "post", return_value=_Response()) as post_call:
+            response = llm_service.call_openai([AIMessage(content="hello")])
+
+        self.assertEqual(response.content, "http response")
+        self.assertTrue(post_call.called)
+
     def test_generate_response_falls_back_to_gemini_on_transient_openai_error(self):
         with patch.object(llm_service, "call_openai", side_effect=RuntimeError("temporary")), \
              patch.object(llm_service, "_is_openai_transient_error", return_value=True), \

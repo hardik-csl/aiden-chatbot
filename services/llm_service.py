@@ -1,4 +1,5 @@
 import logging
+import json
 import os
 from dataclasses import dataclass, replace
 from typing import Any, Iterable
@@ -132,6 +133,109 @@ def _invoke_chat_model(chat_model: Any, messages: Iterable[BaseMessage], output_
     return runnable.invoke(list(messages))
 
 
+def _message_role(message: BaseMessage) -> str:
+    role = getattr(message, "type", None) or getattr(message, "role", None)
+    if role in {"human", "user"}:
+        return "user"
+    if role in {"ai", "assistant"}:
+        return "assistant"
+    if role == "system":
+        return "system"
+    return "user"
+
+
+def _message_content(message: BaseMessage) -> str:
+    content = getattr(message, "content", "")
+    return "" if content is None else str(content)
+
+
+def _structured_output_instruction(output_schema: Any) -> str:
+    field_names = []
+    if hasattr(output_schema, "model_fields"):
+        field_names = list(output_schema.model_fields.keys())
+    elif hasattr(output_schema, "__annotations__"):
+        field_names = list(output_schema.__annotations__.keys())
+
+    if field_names:
+        fields_text = ", ".join(field_names)
+        return (
+            "Return ONLY valid JSON with the exact keys: "
+            f"{fields_text}. Do not include markdown, code fences, or extra text."
+        )
+    return "Return ONLY valid JSON. Do not include markdown, code fences, or extra text."
+
+
+def _coerce_structured_response(output_schema: Any, content: str):
+    payload = json.loads(content)
+    if hasattr(output_schema, "model_validate"):
+        return output_schema.model_validate(payload)
+    return output_schema(**payload)
+
+
+def _call_openai_http(
+    messages: Iterable[BaseMessage],
+    *,
+    temperature: float = 0.0,
+    output_schema: Any = None,
+    model: str | None = None,
+    settings: LLMSettings | None = None,
+):
+    settings = settings or get_llm_settings()
+    if not settings.openai_api_key:
+        raise LLMConfigurationError("OpenAI API key is not configured.")
+
+    payload_messages = [{"role": _message_role(message), "content": _message_content(message)} for message in messages]
+    if output_schema:
+        payload_messages.append(
+            {
+                "role": "system",
+                "content": _structured_output_instruction(output_schema),
+            }
+        )
+
+    payload = {
+        "model": model or settings.openai_model,
+        "messages": payload_messages,
+        "temperature": temperature,
+    }
+    if output_schema:
+        payload["response_format"] = {"type": "json_object"}
+
+    try:
+        response = httpx.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+            json=payload,
+            timeout=120.0,
+        )
+    except httpx.TimeoutException as exc:
+        raise exc
+    except httpx.NetworkError as exc:
+        raise exc
+
+    if response.status_code >= 400:
+        if response.status_code in {429, 500, 502, 503, 504}:
+            response.raise_for_status()
+        if response.status_code in {400, 401, 403, 404, 422}:
+            raise LLMConfigurationError(
+                f"OpenAI request failed with HTTP {response.status_code}: {response.text.strip()}"
+            )
+        response.raise_for_status()
+
+    data = response.json()
+    choices = data.get("choices") or []
+    if not choices:
+        raise RuntimeError("OpenAI response did not include any choices.")
+
+    content = choices[0].get("message", {}).get("content", "")
+    if output_schema:
+        try:
+            return _coerce_structured_response(output_schema, content)
+        except Exception as exc:
+            raise RuntimeError(f"OpenAI returned invalid structured output: {exc}") from exc
+    return AIMessage(content=content)
+
+
 def _status_code_for_exception(exc: Exception) -> int | None:
     for attr in ("status_code", "code"):
         value = getattr(exc, attr, None)
@@ -228,15 +332,20 @@ def call_openai(messages: Iterable[BaseMessage], *, temperature: float = 0.0, ou
     settings = settings or get_llm_settings()
     if not settings.openai_api_key:
         raise LLMConfigurationError("OpenAI API key is not configured.")
-    if ChatOpenAI is None:
-        raise LLMConfigurationError("OpenAI support is not installed.")
-
-    chat_model = ChatOpenAI(
-        model=model or settings.openai_model,
+    if ChatOpenAI is not None:
+        chat_model = ChatOpenAI(
+            model=model or settings.openai_model,
+            temperature=temperature,
+            openai_api_key=settings.openai_api_key,
+        )
+        return _invoke_chat_model(chat_model, messages, output_schema)
+    return _call_openai_http(
+        messages,
         temperature=temperature,
-        openai_api_key=settings.openai_api_key,
+        output_schema=output_schema,
+        model=model,
+        settings=settings,
     )
-    return _invoke_chat_model(chat_model, messages, output_schema)
 
 
 def call_gemini(messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None, settings: LLMSettings | None = None):

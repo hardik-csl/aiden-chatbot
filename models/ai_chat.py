@@ -4,14 +4,25 @@ import tempfile
 import logging
 import threading
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
-from openai import OpenAI
-from livekit.api import AccessToken, VideoGrants
+import httpx
 
 _logger = logging.getLogger(__name__)
 
 from odoo import models, fields, api, _
 from langchain_core.messages import HumanMessage, AIMessage
+
+try:
+    from openai import OpenAI
+except Exception:  # pragma: no cover - optional dependency surface
+    OpenAI = None
+
+try:
+    from livekit.api import AccessToken, VideoGrants
+except Exception:  # pragma: no cover - optional dependency surface
+    AccessToken = None
+    VideoGrants = None
 
 try:
     from ..config import get_livekit_settings, get_openai_settings, load_project_env
@@ -32,6 +43,57 @@ except ImportError:  # pragma: no cover - allows direct top-level imports in tes
     )
 
 load_project_env()
+
+
+class _HttpxOpenAITranscriptions:
+    def __init__(self, api_key: str):
+        self.api_key = api_key
+
+    def create(self, model: str, file):
+        file_name = getattr(file, "name", "audio.webm")
+        file_bytes = file.read()
+        response = httpx.post(
+            "https://api.openai.com/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            files={"file": (os.path.basename(file_name), file_bytes, "application/octet-stream")},
+            data={"model": model},
+            timeout=120.0,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        return SimpleNamespace(text=payload.get("text", ""))
+
+
+class _HttpxOpenAISpeech:
+    def __init__(self, api_key: str):
+        self.api_key = api_key
+
+    def create(self, model: str, voice: str, input: str):
+        response = httpx.post(
+            "https://api.openai.com/v1/audio/speech",
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            json={"model": model, "voice": voice, "input": input},
+            timeout=120.0,
+        )
+        response.raise_for_status()
+        return SimpleNamespace(content=response.content)
+
+
+class _HttpxOpenAIAudio:
+    def __init__(self, api_key: str):
+        self.transcriptions = _HttpxOpenAITranscriptions(api_key)
+        self.speech = _HttpxOpenAISpeech(api_key)
+
+
+class _HttpxOpenAIClient:
+    def __init__(self, api_key: str):
+        self.audio = _HttpxOpenAIAudio(api_key)
+
+
+def _build_openai_client(api_key: str):
+    if OpenAI is not None:
+        return OpenAI(api_key=api_key)
+    return _HttpxOpenAIClient(api_key)
 
 # ============================================================
 # PER-USER PROCESSING LOCKS (Backend Double-Fire Prevention)
@@ -159,6 +221,8 @@ class AIChatSession(models.Model):
             session_id = session_id[0]
 
         session = self.browse(session_id)
+        if AccessToken is None or VideoGrants is None:
+            return {"error": "LiveKit support is not installed."}
         room_name = f"csl_room_{session.id}"
         participant_name = self.env.user.name
 
@@ -188,7 +252,7 @@ class AIChatSession(models.Model):
 
         session = self.sudo().browse(session_id)
         user_message_str = text_prompt
-        openai_client = OpenAI(api_key=get_openai_settings()["api_key"])
+        openai_client = _build_openai_client(get_openai_settings()["api_key"])
 
         # ==========================================
         # 1. STT (Speech-to-Text) using Whisper
