@@ -11,11 +11,11 @@ load_project_env()
 from typing import Annotated, TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
 from langgraph.graph import StateGraph, END
-from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
 from pydantic import BaseModel, Field
 
 from .state import OnboardingState
+from .embeddings import get_embeddings
+from .vector_store import LocalVectorStore
 try:
     from ..services.llm_service import generate_response
 except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
@@ -26,15 +26,15 @@ except ImportError:  # pragma: no cover - allows direct top-level imports in tes
 # 1. CONNECT TO CHROMADB (DUAL BRAIN)
 # ==========================================
 current_dir = os.path.dirname(os.path.abspath(__file__))
-embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+embeddings = get_embeddings()
 
 # HR Brain
 db_path = os.path.join(current_dir, "chroma_db")
-vector_db = Chroma(persist_directory=db_path, embedding_function=embeddings)
+vector_db = LocalVectorStore(persist_directory=db_path, embedding_function=embeddings)
 
 # Sales Brain
 sales_db_path = os.path.join(current_dir, "chroma_db_sales")
-vector_db_sales = Chroma(persist_directory=sales_db_path, embedding_function=embeddings)
+vector_db_sales = LocalVectorStore(persist_directory=sales_db_path, embedding_function=embeddings)
  
 # NEW: Dynamic Department DB Mapping (Extensible)
 DEPT_DB_MAP = {

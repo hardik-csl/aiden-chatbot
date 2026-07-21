@@ -1,5 +1,6 @@
 import base64
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -8,6 +9,8 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 from ..knowledge_upload import build_document_metadata, validate_upload_file
+
+_WARNING_RE = re.compile(r"^(.*Warning:.*)$", re.MULTILINE)
 
 
 class AIKnowledgeDocument(models.Model):
@@ -71,9 +74,15 @@ class AIKnowledgeDocument(models.Model):
             raise UserError(_('The knowledge base ingestion timed out.')) from exc
 
         if completed.returncode != 0:
+            details = completed.stderr.strip() or completed.stdout.strip() or 'Unknown error.'
+            details = _WARNING_RE.sub('', details).strip()
+            if 'Traceback (most recent call last):' in details:
+                traceback_tail = details.split('Traceback (most recent call last):', 1)[-1].strip()
+                last_line = traceback_tail.splitlines()[-1].strip() if traceback_tail else details
+                details = last_line or details
             raise UserError(
                 _('Knowledge base ingestion failed. {details}').format(
-                    details=completed.stderr.strip() or completed.stdout.strip() or 'Unknown error.'
+                    details=details
                 )
             )
 
