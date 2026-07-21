@@ -77,6 +77,9 @@ class AIChatSession(models.Model):
             gemini_model=params.get_param('odoo_openai.gemini_model') or None,
         )
 
+    def _friendly_generation_error(self):
+        return _("I’m having trouble generating a response right now. Please try again in a moment.")
+
     @api.model
     def search_read(self, domain=None, fields=None, offset=0, limit=None, order=None):
         """ Auto-cleanup: Deletes empty sessions older than 1 hour. """
@@ -336,10 +339,10 @@ class AIChatSession(models.Model):
                 result = app_graph.invoke(initial_state)
             except LLMConfigurationError as exc:
                 _logger.error("LLM configuration error: %s", str(exc))
-                return {"user_text": user_message_str, "ai_text": str(exc), "audio_base64": False}
+                return {"user_text": user_message_str, "ai_text": self._friendly_generation_error(), "audio_base64": False}
             except LLMProviderError as exc:
                 _logger.warning("LLM providers unavailable: %s", str(exc))
-                return {"user_text": user_message_str, "ai_text": str(exc), "audio_base64": False}
+                return {"user_text": user_message_str, "ai_text": self._friendly_generation_error(), "audio_base64": False}
 
             ai_response = result["messages"][-1].content
 
@@ -401,7 +404,7 @@ class AIChatSession(models.Model):
 
         except Exception as e:
             _logger.error("AI Error encountered: %s", str(e))
-            return {"user_text": user_message_str, "ai_text": f"System Error: {str(e)}", "audio_base64": False}
+            return {"user_text": user_message_str, "ai_text": self._friendly_generation_error(), "audio_base64": False}
         finally:
             # Always release the lock, even on exception, so the user isn't locked out.
             if acquired:

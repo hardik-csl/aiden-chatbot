@@ -102,6 +102,23 @@ export class AIChatView extends Component {
         return typeof value === "string" ? value : String(value);
     }
 
+    _normalizeAssistantReply(value) {
+        const text = this._normalizeText(value).trim();
+        if (!text) return "I’m having trouble generating a response right now. Please try again in a moment.";
+
+        const failureMarkers = [
+            "Error code:",
+            "System Error:",
+            "Traceback (most recent call last)",
+            "LLM configuration error",
+            "LLM providers unavailable",
+        ];
+        if (failureMarkers.some(marker => text.includes(marker))) {
+            return "I’m having trouble generating a response right now. Please try again in a moment.";
+        }
+        return text;
+    }
+
     _loadMarkedLibrary() {
         return new Promise((resolve) => {
             if (typeof marked !== 'undefined') return resolve();
@@ -236,7 +253,7 @@ export class AIChatView extends Component {
                 }
                 else if (data.role === 'ai') {
                     this.state.messages = this.state.messages.filter(m => m.id !== 'thinking-bubble');
-                    this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeText(data.text) });
+                    this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeAssistantReply(data.text) });
                     this._scrollToBottom();
                     this._focusInput();
                 }
@@ -274,7 +291,7 @@ export class AIChatView extends Component {
             // Text mode: always return to idle, never re-enable mic
             if (this.state.agentState === 'thinking') this.state.agentState = 'idle';
             if (response && response.ai_text) {
-                this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeText(response.ai_text) });
+                this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeAssistantReply(response.ai_text) });
                 this._scrollToBottom();
                 this._focusInput();
             }
