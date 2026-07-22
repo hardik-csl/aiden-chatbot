@@ -21,6 +21,7 @@
             <form string="Knowledge Document">
                 <header>
                     <button name="action_ingest_document" type="object" string="Re-ingest" class="oe_highlight" groups="odoo_openai_chat.group_open_ai_admin"/>
+                    <button name="action_open_delete_wizard" type="object" string="Delete" class="btn-danger" groups="odoo_openai_chat.group_open_ai_admin"/>
                 </header>
                 <sheet>
                     <group>
@@ -40,6 +41,32 @@
                 </sheet>
             </form>
         </field>
+    </record>
+
+    <record id="view_ai_knowledge_delete_wizard_form" model="ir.ui.view">
+        <field name="name">ai.knowledge.delete.wizard.form</field>
+        <field name="model">ai.knowledge.delete.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Confirm Delete">
+                <sheet>
+                    <group>
+                        <field name="file_name"/>
+                        <field name="confirmation"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_confirm_delete" type="object" string="Delete" class="btn-danger"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_knowledge_delete_wizard" model="ir.actions.act_window">
+        <field name="name">Confirm Delete</field>
+        <field name="res_model">ai.knowledge.delete.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
     </record>
 
     <record id="view_ai_knowledge_upload_wizard_form" model="ir.ui.view">

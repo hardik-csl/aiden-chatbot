@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 import re
 import subprocess
@@ -102,6 +103,78 @@ class AIKnowledgeDocument(models.Model):
         self.ingestion_error = False
         self.ingested = True
         return True
+
+    def action_delete_document(self):
+        self.ensure_one()
+        file_name = self.file_name
+        module_dir = Path(__file__).resolve().parent.parent
+
+        # 1. Remove physical file from knowledge_base
+        kb_path = module_dir / 'mentor_brain' / 'knowledge_base' / file_name
+        try:
+            if kb_path.exists():
+                kb_path.unlink()
+        except Exception as exc:
+            raise UserError(_('Failed to delete physical file: %s') % str(exc))
+
+        # 2. Remove embeddings from ChromaDB index
+        db_path = module_dir / 'mentor_brain' / 'chroma_db' / 'index.json'
+        try:
+            if db_path.exists():
+                with db_path.open('r', encoding='utf-8') as handle:
+                    records = json.load(handle)
+                records = [
+                    record for record in records
+                    if record.get('metadata', {}).get('source') != file_name
+                ]
+                with db_path.open('w', encoding='utf-8') as handle:
+                    json.dump(records, handle, ensure_ascii=False)
+        except Exception as exc:
+            raise UserError(_('Failed to remove embeddings from knowledge base: %s') % str(exc))
+
+        # 3. Delete the database record
+        self.sudo().unlink()
+
+    def action_open_delete_wizard(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Confirm Delete'),
+            'res_model': 'ai.knowledge.delete.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_document_id': self.id},
+        }
+
+
+class AIKnowledgeDeleteWizard(models.TransientModel):
+    _name = 'ai.knowledge.delete.wizard'
+    _description = 'Knowledge Document Delete Confirmation Wizard'
+
+    document_id = fields.Many2one(
+        'ai.knowledge.document',
+        string='Document',
+        required=True,
+        ondelete='cascade',
+    )
+    file_name = fields.Char(
+        string='File Name',
+        related='document_id.file_name',
+        readonly=True,
+    )
+    confirmation = fields.Text(
+        string='Warning',
+        default=lambda self: _(
+            'This will permanently delete the document record, remove the physical file, '
+            'and purge its embeddings from the knowledge base. This action cannot be undone.'
+        ),
+        readonly=True,
+    )
+
+    def action_confirm_delete(self):
+        self.ensure_one()
+        self.document_id.sudo().action_delete_document()
+        return {'type': 'ir.actions.act_window_close'}
 
 
 class AIKnowledgeUploadWizard(models.TransientModel):

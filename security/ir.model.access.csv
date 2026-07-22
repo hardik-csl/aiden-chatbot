@@ -6,3 +6,4 @@ access_ai_learning_journey_user,access.ai.learning.journey.user,model_ai_learnin
 access_ai_knowledge_document_employee,ai.knowledge.document employee,model_ai_knowledge_document,odoo_openai_chat.group_open_ai_employee,1,0,0,0
 access_ai_knowledge_document_admin,ai.knowledge.document admin,model_ai_knowledge_document,odoo_openai_chat.group_open_ai_admin,1,1,1,1
 access_ai_knowledge_upload_wizard_admin,ai.knowledge.upload.wizard admin,model_ai_knowledge_upload_wizard,odoo_openai_chat.group_open_ai_admin,1,1,1,1
+access_ai_knowledge_delete_wizard_admin,ai.knowledge.delete.wizard admin,model_ai_knowledge_delete_wizard,odoo_openai_chat.group_open_ai_admin,1,1,1,1
