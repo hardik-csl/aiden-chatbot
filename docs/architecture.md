@@ -34,7 +34,7 @@ graph TD
         LG_Brain[LangGraph State Machine]
         VDB_HR[ChromaDB: HR Brain]
         VDB_Sales[ChromaDB: Sales Brain]
-        LLM[OpenAI GPT-4o-mini]
+        LLM[Gemini Primary / Groq Fallback]
     end
 
     %% Media Connections
@@ -72,12 +72,13 @@ Acts as the central coordinator, relational database, configuration panel, and a
 ### B. LangGraph Stateful AI Brain (`mentor_brain`)
 A stateful AI routing engine built using **LangGraph** and **LangChain**:
 - **State Definition (`OnboardingState`):** Uses a `TypedDict` to pass variables (conversation history, current step, department track, phase, module, current teaching part, user intent, etc.) between nodes.
-- **Intent Classifier (`route_intent_node`):** Before processing a message, Aiden passes it through a structured classifier (`gpt-4o-mini`) to extract the user's core intent (`continue_module`, `ask_question`, `skip_quiz`, or `start_roleplay`).
+- **Intent Classifier (`route_intent_node`):** Before processing a message, Aiden passes it through a structured classifier (`gpt-4o-mini` with structured output) to extract the user's core intent (`continue_module`, `ask_question`, `skip_quiz`, or `start_roleplay`).
 - **Conditional Routing:** An edge router (`route_based_on_intent`) dynamically switches control between HR onboarding, Q&A retrieval, Sales teaching, MCQ quizzes, and Roleplay.
 - **ChromaDB Vector Retrieval:** Connects to two vector stores via HuggingFace Embeddings (`all-MiniLM-L6-v2`):
   - **HR ChromaDB:** Queries general policy manuals.
   - **Sales ChromaDB:** Queries sales outreach playbooks, competitive battlecards, and simulations.
   - **Smart Pool Retriever:** Uses a multi-DB search pattern that queries both the HR and dynamic Department databases, merges, deduplicates, and returns the top 3 relevant text chunks.
+- **LLM Provider Abstraction (`services/llm_service.py`):** A pluggable provider layer that routes requests to the primary provider (Gemini) and falls back to secondary providers (Groq) on transient errors. Each provider implements a shared `BaseLLMProvider` interface, making it easy to add new providers in the future without changing calling code.
 
 ### C. LiveKit Voice Agent (`csl_aiden_voice`)
 An asynchronous service running a custom **LiveKit VoicePipelineAgent**:
