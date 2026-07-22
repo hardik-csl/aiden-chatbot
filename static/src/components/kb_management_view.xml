@@ -151,7 +151,7 @@
                                             <span class="small" t-esc="this.formatDate(doc.upload_date)"/>
                                         </td>
                                         <td>
-                                            <t t-if="doc.uploaded_by && doc.uploaded_by[1]">
+                                            <t t-if="doc.uploaded_by &amp;&amp; doc.uploaded_by[1]">
                                                 <div class="d-flex align-items-center gap-2">
                                                     <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
                                                          style="width: 28px; height: 28px; font-size: 0.75rem;">
