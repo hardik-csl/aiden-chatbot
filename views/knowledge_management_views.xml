@@ -1,0 +1,13 @@
+<odoo>
+    <record id="action_knowledge_base_manager" model="ir.actions.client">
+        <field name="name">Knowledge Base</field>
+        <field name="tag">action_knowledge_base_manager</field>
+    </record>
+
+    <menuitem id="menu_knowledge_base_manager"
+              name="Knowledge Base"
+              parent="menu_ai_root"
+              action="action_knowledge_base_manager"
+              groups="odoo_openai_chat.group_open_ai_admin"
+              sequence="10"/>
+</odoo>

@@ -1,0 +1,202 @@
+<templates>
+    <t t-name="odoo_openai_chat.KnowledgeBaseManager" owl="1">
+        <div class="kb-manager-page position-relative d-flex flex-column h-100">
+
+            <!-- Drag overlay -->
+            <t t-if="state.isDragging">
+                <div class="kb-drag-overlay d-flex align-items-center justify-content-center">
+                    <div class="kb-drag-box text-center p-5 bg-white rounded-4 shadow-lg border-2 border-dashed">
+                        <i class="fa fa-cloud-upload text-primary mb-3" style="font-size: 3rem;"/>
+                        <h3 class="fw-bold">Drop files here to upload</h3>
+                        <p class="text-muted">PDF, TXT, DOCX, CSV up to reasonable limits</p>
+                    </div>
+                </div>
+            </t>
+
+            <!-- Header -->
+            <div class="kb-header bg-white border-bottom px-4 py-3 d-flex align-items-center justify-content-between shadow-sm">
+                <div>
+                    <h2 class="mb-0 fw-bold">Knowledge Base Management</h2>
+                    <p class="text-muted small mb-0">Upload, manage, and delete training documents.</p>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-primary rounded-pill px-4 py-2 shadow-sm border-0 fw-semibold"
+                            t-on-click="() => this.triggerFilePicker()"
+                            t-att-disabled="state.uploading">
+                        <i class="fa fa-upload me-2"/>
+                        Upload Documents
+                    </button>
+                </div>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="kb-toolbar bg-light px-4 py-3 d-flex flex-wrap gap-2 align-items-center border-bottom">
+                <div class="flex-grow-1" style="min-width: 220px; max-width: 360px;">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0">
+                            <i class="fa fa-search text-muted"/>
+                        </span>
+                        <input type="text" class="form-control border-start-0 ps-2"
+                               placeholder="Search documents..."
+                               t-model="state.searchQuery"
+                               t-on-keyup="() => this.onSearchInput()"/>
+                    </div>
+                </div>
+
+                <select class="form-select form-select-sm" style="width: auto; min-width: 160px;"
+                        t-model="state.filterStatus"
+                        t-on-change="() => this.onFilterChange()">
+                    <option value="">All Statuses</option>
+                    <option value="done">Completed</option>
+                    <option value="pending">Pending</option>
+                    <option value="failed">Failed</option>
+                </select>
+
+                <select class="form-select form-select-sm" style="width: auto; min-width: 160px;"
+                        t-model="state.sortBy"
+                        t-on-change="() => this.onSortChange()">
+                    <option value="upload_date">Sort by Date</option>
+                    <option value="name">Sort by Name</option>
+                    <option value="file_size">Sort by Size</option>
+                    <option value="ingestion_status">Sort by Status</option>
+                </select>
+
+                <select class="form-select form-select-sm" style="width: auto; min-width: 120px;"
+                        t-model="state.sortOrder"
+                        t-on-change="() => this.onSortChange()">
+                    <option value="desc">Descending</option>
+                    <option value="asc">Ascending</option>
+                </select>
+            </div>
+
+            <!-- Upload Progress -->
+            <t t-if="state.uploading || state.uploadProgress > 0">
+                <div class="kb-progress-bar bg-white px-4 py-2 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height: 6px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                                 t-attf-style="width: #{state.uploadProgress}%"/>
+                        </div>
+                        <span class="small text-muted" t-esc="state.uploadProgress + '%'"/>
+                    </div>
+                </div>
+            </t>
+
+            <!-- Document Table -->
+            <div class="flex-grow-1 overflow-auto bg-white p-4">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" style="width: 30%;">Name</th>
+                                <th scope="col">File</th>
+                                <th scope="col">Upload Date</th>
+                                <th scope="col">Uploaded By</th>
+                                <th scope="col">Status</th>
+                                <th scope="col" class="text-end">Size</th>
+                                <th scope="col" class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-if="state.loading">
+                                <tr>
+                                    <td colspan="7" class="text-center py-5 text-muted">
+                                        <i class="fa fa-spinner fa-spin me-2"/>
+                                        Loading documents...
+                                    </td>
+                                </tr>
+                            </t>
+                            <t t-elif="state.documents.length === 0">
+                                <tr>
+                                    <td colspan="7" class="text-center py-5 text-muted">
+                                        <i class="fa fa-folder-open-o me-2"/>
+                                        No documents found.
+                                    </td>
+                                </tr>
+                            </t>
+                            <t t-foreach="state.documents" t-as="doc" t-key="doc.id">
+                                <t t-if="state.confirmingDeleteId === doc.id">
+                                    <tr class="table-danger confirmation-row">
+                                        <td colspan="6" class="py-3">
+                                            <div class="d-flex align-items-center justify-content-between">
+                                                <span class="fw-semibold">
+                                                    Are you sure you want to delete "<t t-esc="doc.name"/>"? This will remove the file and its embeddings permanently.
+                                                </span>
+                                                <div class="d-flex gap-2">
+                                                    <button class="btn btn-sm btn-danger rounded-pill px-3"
+                                                            t-on-click="() => this.confirmDelete(doc)">
+                                                        Yes, Delete
+                                                    </button>
+                                                    <button class="btn btn-sm btn-secondary rounded-pill px-3"
+                                                            t-on-click="() => this.cancelDelete()">
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </t>
+                                <t t-else="">
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <i class="fa fa-file-text-o text-muted"/>
+                                                <span class="fw-semibold text-break" t-esc="doc.name"/>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="text-muted small text-break" t-esc="doc.file_name"/>
+                                        </td>
+                                        <td>
+                                            <span class="small" t-esc="this.formatDate(doc.upload_date)"/>
+                                        </td>
+                                        <td>
+                                            <t t-if="doc.uploaded_by && doc.uploaded_by[1]">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center"
+                                                         style="width: 28px; height: 28px; font-size: 0.75rem;">
+                                                        <t t-esc="doc.uploaded_by[1].charAt(0).toUpperCase()"/>
+                                                    </div>
+                                                    <span class="small" t-esc="doc.uploaded_by[1]"/>
+                                                </div>
+                                            </t>
+                                            <t t-else="">
+                                                <span class="text-muted small">-</span>
+                                            </t>
+                                        </td>
+                                        <td>
+                                            <span t-attf-class="badge rounded-pill #{this.getStatusBadgeClass(doc.ingestion_status)}"
+                                                  t-esc="this.getStatusLabel(doc.ingestion_status)"/>
+                                        </td>
+                                        <td class="text-end small text-muted">
+                                            <t t-esc="this.formatSize(doc.file_size)"/>
+                                        </td>
+                                        <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                                                    t-on-click="() => this.startDelete(doc)">
+                                                <i class="fa fa-trash-o me-1"/>
+                                                Delete
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </t>
+                            </t>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Notifications -->
+            <div class="position-fixed top-0 end-0 p-3" style="z-index: 1080; min-width: 320px; max-width: 420px;">
+                <t t-foreach="state.notifications" t-as="notif" t-key="notif.id">
+                    <div t-attf-class="alert alert-dismissible fade show mb-2 shadow-sm rounded-pill #{notif.type === 'danger' ? 'alert-danger' : 'alert-success'}"
+                         role="alert">
+                        <i t-attf-class="fa #{notif.type === 'danger' ? 'fa-circle-exclamation' : 'fa-circle-check'} me-2"/>
+                        <span t-esc="notif.message"/>
+                        <button type="button" class="btn-close" t-on-click="() => this.dismissNotification(notif.id)"/>
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

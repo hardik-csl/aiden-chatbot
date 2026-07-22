@@ -24,6 +24,7 @@
         'views/res_config_settings_views.xml',
         'views/ai_chat_menus.xml',
         'views/knowledge_document_views.xml',
+        'views/knowledge_management_views.xml',
     ],
     'assets': {
     'web.assets_backend': [

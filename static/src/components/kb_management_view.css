@@ -1,0 +1,75 @@
+/* Knowledge Base Management Page */
+
+.kb-manager-page {
+    background-color: #f5f7fa;
+    min-height: 100vh;
+}
+
+.kb-drag-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 1050;
+    backdrop-filter: blur(2px);
+}
+
+.kb-drag-box {
+    border: 2px dashed #ced4da;
+    background: rgba(255, 255, 255, 0.95);
+}
+
+.kb-header {
+    border-radius: 0;
+}
+
+.kb-toolbar {
+    gap: 0.5rem;
+    border-radius: 0;
+}
+
+.kb-table-container {
+    border-radius: 0.5rem;
+    border: 1px solid #e9ecef;
+    background: #ffffff;
+}
+
+.kb-table-container .table {
+    margin-bottom: 0;
+}
+
+.kb-table-container .table thead th {
+    border-bottom: 2px solid #e9ecef;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    color: #6c757d;
+    padding: 0.75rem 1rem;
+    white-space: nowrap;
+}
+
+.kb-table-container .table tbody td {
+    padding: 0.85rem 1rem;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f3f5;
+}
+
+.kb-table-container .table tbody tr:hover {
+    background-color: #f8f9fa;
+}
+
+.kb-table-container .table tbody tr.confirmation-row {
+    background-color: #fff5f5;
+    border-left: 4px solid #dc3545;
+}
+
+.badge.rounded-pill {
+    padding: 0.35em 0.65em;
+    font-weight: 500;
+    font-size: 0.75rem;
+}
+
+.progress {
+    border-radius: 999px;
+    overflow: hidden;
+}
