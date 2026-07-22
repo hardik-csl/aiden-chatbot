@@ -71,6 +71,14 @@ def get_gemini_settings():
     }
 
 
+def get_groq_settings():
+    """Return Groq settings from the environment."""
+    return {
+        "api_key": os.environ.get("GROQ_API_KEY"),
+        "model": os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
+    }
+
+
 def normalize_gemini_model(model: str | None) -> str:
     """Map deprecated Gemini model names to the current stable default."""
     if not model:
