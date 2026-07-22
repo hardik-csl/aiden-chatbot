@@ -178,6 +178,8 @@ class AIChatSession(models.Model):
         set_llm_settings(
             gemini_api_key=params.get_param('odoo_openai.gemini_api_key') or None,
             gemini_model=normalize_gemini_model(params.get_param('odoo_openai.gemini_model')),
+            groq_api_key=params.get_param('odoo_openai.groq_api_key') or None,
+            groq_model=params.get_param('odoo_openai.groq_model') or None,
         )
 
     def _friendly_generation_error(self):

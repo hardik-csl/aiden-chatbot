@@ -1,7 +1,8 @@
 import json
 import logging
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
-from typing import Any, Iterable
+from typing import Any, Iterable, List
 
 from langchain_core.messages import BaseMessage, AIMessage
 
@@ -18,10 +19,14 @@ except Exception:  # pragma: no cover - optional dependency surface
     google_genai_errors = None
 
 try:
-    from ..config import get_gemini_settings
-except ImportError:  # pragma: no cover - allows direct top-level imports in tests
-    from config import get_gemini_settings
+    from langchain_groq import ChatGroq
+except Exception:  # pragma: no cover - optional dependency surface
+    ChatGroq = None
 
+try:
+    from ..config import get_gemini_settings, get_groq_settings
+except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
+    from config import get_gemini_settings, get_groq_settings
 
 _logger = logging.getLogger(__name__)
 
@@ -36,13 +41,17 @@ class LLMProviderError(RuntimeError):
 
 @dataclass(frozen=True)
 class LLMSettings:
-    gemini_api_key: str | None
-    gemini_model: str
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.5-flash"
+    groq_api_key: str | None = None
+    groq_model: str = "llama-3.3-70b-versatile"
 
 
 _DEFAULT_SETTINGS = LLMSettings(
     gemini_api_key=get_gemini_settings()["api_key"],
     gemini_model=get_gemini_settings()["model"],
+    groq_api_key=get_groq_settings()["api_key"],
+    groq_model=get_groq_settings()["model"],
 )
 
 
@@ -54,6 +63,8 @@ def set_llm_settings(
     *,
     gemini_api_key: str | None = None,
     gemini_model: str | None = None,
+    groq_api_key: str | None = None,
+    groq_model: str | None = None,
 ) -> None:
     """Override the in-process provider configuration."""
     global _DEFAULT_SETTINGS
@@ -61,6 +72,8 @@ def set_llm_settings(
         _DEFAULT_SETTINGS,
         gemini_api_key=_DEFAULT_SETTINGS.gemini_api_key if gemini_api_key is None else gemini_api_key,
         gemini_model=_DEFAULT_SETTINGS.gemini_model if gemini_model is None else gemini_model,
+        groq_api_key=_DEFAULT_SETTINGS.groq_api_key if groq_api_key is None else groq_api_key,
+        groq_model=_DEFAULT_SETTINGS.groq_model if groq_model is None else groq_model,
     )
 
 
@@ -214,6 +227,13 @@ def _is_gemini_transient_error(exc: Exception) -> bool:
     return status_code in {429, 500, 502, 503, 504} or _has_transient_cause(exc)
 
 
+def _is_transient_error(exc: Exception) -> bool:
+    status_code = _status_code_for_exception(exc)
+    if status_code in {429, 500, 502, 503, 504}:
+        return True
+    return _has_transient_cause(exc)
+
+
 def _call_gemini_sdk(
     messages: Iterable[BaseMessage],
     *,
@@ -276,6 +296,102 @@ def call_gemini(
     return _invoke_chat_model(chat_model, messages, output_schema)
 
 
+class BaseLLMProvider(ABC):
+    @abstractmethod
+    def generate(self, messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None) -> Any:
+        pass
+
+    @abstractmethod
+    def is_available(self) -> bool:
+        pass
+
+    @abstractmethod
+    def provider_name(self) -> str:
+        pass
+
+
+class GeminiProvider(BaseLLMProvider):
+    def __init__(self, settings: LLMSettings):
+        self.settings = settings
+
+    def is_available(self) -> bool:
+        return bool(self.settings.gemini_api_key) and (google_genai is not None or ChatGoogleGenerativeAI is not None)
+
+    def provider_name(self) -> str:
+        return "Gemini"
+
+    def generate(self, messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None) -> Any:
+        return call_gemini(
+            messages,
+            temperature=temperature,
+            output_schema=output_schema,
+            model=model,
+            settings=self.settings,
+        )
+
+
+class GroqProvider(BaseLLMProvider):
+    def __init__(self, settings: LLMSettings):
+        self.settings = settings
+
+    def is_available(self) -> bool:
+        return bool(self.settings.groq_api_key) and ChatGroq is not None
+
+    def provider_name(self) -> str:
+        return "Groq"
+
+    def generate(self, messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None) -> Any:
+        chat = ChatGroq(
+            model_name=model or self.settings.groq_model,
+            api_key=self.settings.groq_api_key,
+            temperature=temperature,
+        )
+        if output_schema:
+            chat = chat.with_structured_output(output_schema)
+        return chat.invoke(list(messages))
+
+
+class ProviderManager:
+    def __init__(self, providers: List[BaseLLMProvider]):
+        self.providers = providers
+
+    def generate(self, messages: Iterable[BaseMessage], *, temperature: float = 0.0, output_schema: Any = None, model: str | None = None) -> Any:
+        last_error: Exception | None = None
+        for provider in self.providers:
+            if not provider.is_available():
+                continue
+            try:
+                _logger.info("LLM request handled by provider=%s", provider.provider_name())
+                return provider.generate(
+                    messages,
+                    temperature=temperature,
+                    output_schema=output_schema,
+                    model=model,
+                )
+            except LLMConfigurationError:
+                raise
+            except Exception as exc:
+                if _is_transient_error(exc):
+                    _logger.warning("Provider %s transient error: %s", provider.provider_name(), exc)
+                    last_error = exc
+                    continue
+                raise LLMConfigurationError(str(exc)) from exc
+
+        if last_error is not None:
+            raise LLMProviderError("All LLM providers failed.") from last_error
+        raise LLMProviderError("No LLM providers are configured.")
+
+
+def _build_provider_manager(settings: LLMSettings | None = None) -> ProviderManager:
+    settings = settings or get_llm_settings()
+    providers: List[BaseLLMProvider] = []
+    if settings.gemini_api_key:
+        providers.append(GeminiProvider(settings))
+    if settings.groq_api_key:
+        providers.append(GroqProvider(settings))
+    return ProviderManager(providers)
+
+
 def generate_response(
     messages: Iterable[BaseMessage],
     *,
@@ -286,18 +402,17 @@ def generate_response(
 ):
     settings = settings or get_llm_settings()
     try:
-        return call_gemini(
+        return _build_provider_manager(settings).generate(
             messages,
             temperature=temperature,
             output_schema=output_schema,
             model=gemini_model,
-            settings=settings,
         )
+    except LLMConfigurationError as exc:
+        raise LLMConfigurationError(str(exc)) from exc
+    except LLMProviderError as exc:
+        raise LLMProviderError(
+            "All AI providers are temporarily unavailable. Please try again in a moment."
+        ) from exc
     except Exception as exc:
-        if isinstance(exc, LLMConfigurationError) or _is_gemini_configuration_error(exc):
-            raise LLMConfigurationError(str(exc)) from exc
-        if _is_gemini_transient_error(exc):
-            raise LLMProviderError(
-                "Gemini is temporarily unavailable. Please try again in a moment."
-            ) from exc
         raise LLMConfigurationError(str(exc)) from exc
