@@ -224,14 +224,46 @@ def _is_gemini_transient_error(exc: Exception) -> bool:
     if google_genai_errors is not None and isinstance(exc, getattr(google_genai_errors, "ServerError", tuple())):
         return True
     status_code = _status_code_for_exception(exc)
-    return status_code in {429, 500, 502, 503, 504} or _has_transient_cause(exc)
+    if status_code in {429, 500, 502, 503, 504}:
+        return True
+    if _has_transient_cause(exc):
+        return True
+    message = str(exc).lower()
+    transient_markers = [
+        "rate limit",
+        "quota",
+        "resource exhausted",
+        "timeout",
+        "timed out",
+        "connection error",
+        "service unavailable",
+        "internal server error",
+        "bad gateway",
+        "gateway timeout",
+    ]
+    return any(marker in message for marker in transient_markers)
 
 
 def _is_transient_error(exc: Exception) -> bool:
     status_code = _status_code_for_exception(exc)
     if status_code in {429, 500, 502, 503, 504}:
         return True
-    return _has_transient_cause(exc)
+    if _has_transient_cause(exc):
+        return True
+    message = str(exc).lower()
+    transient_markers = [
+        "rate limit",
+        "quota",
+        "resource exhausted",
+        "timeout",
+        "timed out",
+        "connection error",
+        "service unavailable",
+        "internal server error",
+        "bad gateway",
+        "gateway timeout",
+    ]
+    return any(marker in message for marker in transient_markers)
 
 
 def _call_gemini_sdk(

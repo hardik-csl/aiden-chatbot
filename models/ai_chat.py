@@ -173,13 +173,19 @@ class AIChatSession(models.Model):
     project_id = fields.Many2one('project.project', string="Related Project")
 
     def _sync_llm_settings_from_config(self):
-        """Load configured provider credentials into the shared provider service."""
+        """Load configured provider credentials into the shared provider service.
+
+        Only overrides values explicitly set in Odoo config parameters;
+        falls back to existing in-memory settings (which may come from
+        ``.env`` files) when a parameter is absent or empty.
+        """
         params = self.env['ir.config_parameter'].sudo()
+        current = get_llm_settings()
         set_llm_settings(
-            gemini_api_key=params.get_param('odoo_openai.gemini_api_key') or None,
-            gemini_model=normalize_gemini_model(params.get_param('odoo_openai.gemini_model')),
-            groq_api_key=params.get_param('odoo_openai.groq_api_key') or None,
-            groq_model=params.get_param('odoo_openai.groq_model') or None,
+            gemini_api_key=params.get_param('odoo_openai.gemini_api_key') or current.gemini_api_key,
+            gemini_model=normalize_gemini_model(params.get_param('odoo_openai.gemini_model') or current.gemini_model),
+            groq_api_key=params.get_param('odoo_openai.groq_api_key') or current.groq_api_key,
+            groq_model=params.get_param('odoo_openai.groq_model') or current.groq_model,
         )
 
     def _friendly_generation_error(self):
