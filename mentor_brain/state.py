@@ -12,3 +12,4 @@ class OnboardingState(TypedDict):
     sales_part: int           # NEW: Tracks which part of the module we are teaching
     learning_journey_id: int
     intent: str               # NEW: Tracks the output of the fast intent router
+    roleplay_mode: bool       # NEW: Tracks if we're in active roleplay mode

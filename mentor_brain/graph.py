@@ -352,7 +352,7 @@ def sales_teacher_agent(state: OnboardingState):
         state["sales_module"] = "4.1"
         state["sales_part"] = 0
         return {"messages": [AIMessage(content="DEV BYPASS: Booting up the Live Roleplay Simulator...")],
-                "sales_module": "4.1", "sales_part": 0, "current_step": "end"}
+                "sales_module": "4.1", "sales_part": 0, "current_step": "end", "roleplay_mode": True}
 
     # DEV CHEAT: Module Skipping
     if "/skip" in user_msg.lower():
@@ -653,14 +653,14 @@ Welcome to your final test. We are going to simulate a live sales call. There is
 3. When you feel the call is over, simply type **`/endcall`** to hang up and get your feedback.
 
 *(Type 'ready' to dial the number).*"""
-        return {"messages": [AIMessage(content=briefing)], "current_step": "end", "sales_part": 1}
+        return {"messages": [AIMessage(content=briefing)], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True}
 
     # ==========================================
     # STATE 1: START THE CALL
     # ==========================================
     if part == 1 and "ready" in user_msg:
         start_msg = f"*(Ring ring...)*\n\nHello, this is {prospect_name}. I'm stepping into a meeting soon, how can I help you?"
-        return {"messages": [AIMessage(content=start_msg)], "current_step": "end", "sales_part": 2}
+        return {"messages": [AIMessage(content=start_msg)], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True}
 
     # ==========================================
     # STATE 2: THE ACTIVE CALL & DEBRIEF
@@ -693,13 +693,13 @@ Welcome to your final test. We are going to simulate a live sales call. There is
             **2. Where to improve:** [Highlight missed opportunities, BANT elements missed, or weak objection handling]
 
             End your message with exactly this text:
-            "**Congratulations! You have officially completed the CSL Sales Training Certification!** You are now ready for the floor. (If you ever want to warm up before a real call, just type `/practice` to run another simulation)."
+            "**Congratulations! You have officially completed the CSL Sales Training Certification!** You are now ready for the floor. (If you ever want to warm up before a real call, just type `/practice` to run another simulation).
             """)
             history = trim_history(state.get("messages", []))
             feedback = generate_response([system_prompt] + history)
 
             # Move them to "graduated" status
-            return {"messages": [feedback], "current_step": "end", "sales_module": "graduated", "sales_part": 0}
+            return {"messages": [feedback], "current_step": "end", "sales_module": "graduated", "sales_part": 0, "roleplay_mode": False}
 
         else:
             # Keep the Roleplay going using the creative LLM
@@ -720,12 +720,12 @@ Welcome to your final test. We are going to simulate a live sales call. There is
             history = trim_history(state.get("messages", []), limit=10)
             response = generate_response([system_prompt] + history, temperature=0.7)
 
-            return {"messages": [response], "current_step": "end", "sales_part": 2}
+            return {"messages": [response], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True}
 
     # Fallback
     return {"messages": [AIMessage(
         content="I'm sorry, the simulation got confused. Type `/endcall` to force finish, or type `/pass` to skip.")],
-            "current_step": "end"}
+            "current_step": "end", "sales_module": "4.1", "roleplay_mode": True}
 
 
 # ==========================================
@@ -739,6 +739,10 @@ class IntentRouter(BaseModel):
 
 def route_intent_node(state: OnboardingState):
     """The first node in the graph. Classifies intent WITH robust context."""
+    # ROLEPLAY MODE SHORTCUT: If we're in roleplay, bypass LLM classification
+    if state.get("roleplay_mode", False):
+        return {"intent": "start_roleplay", "roleplay_mode": True}
+    
     messages = state.get("messages", [])
     
     # Safely extract the exact last AI message and last Human message
@@ -777,7 +781,7 @@ def route_intent_node(state: OnboardingState):
     
     print(f"🚀 ROUTER DECISION: {result.intent}")
     
-    return {"intent": result.intent}
+    return {"intent": result.intent, "roleplay_mode": state.get("roleplay_mode", False)}
 
 def route_based_on_intent(state: OnboardingState) -> str:
     """Routing edge based on the intent extracted by the router node."""
