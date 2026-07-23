@@ -22,6 +22,7 @@ export class AIChatView extends Component {
             isSidebarOpen: true,
             isSending: false,
             isCameraOn: false,
+            isTyping: false,
         });
 
         this.videoRef = useRef("videoRef");
@@ -100,6 +101,23 @@ export class AIChatView extends Component {
     _normalizeText(value) {
         if (value === null || value === undefined) return "";
         return typeof value === "string" ? value : String(value);
+    }
+
+    _showTypingIndicator() {
+        if (!this.state.messages.find(m => m.id === 'typing-indicator')) {
+            this.state.messages.push({
+                id: 'typing-indicator',
+                role: 'ai',
+                content: '',
+            });
+            this._scrollToBottom();
+        }
+        this.state.isTyping = true;
+    }
+
+    _hideTypingIndicator() {
+        this.state.messages = this.state.messages.filter(m => m.id !== 'typing-indicator');
+        this.state.isTyping = false;
     }
 
     _normalizeAssistantReply(value) {
@@ -190,7 +208,7 @@ export class AIChatView extends Component {
                 await this.room.localParticipant.publishData(encoder, { reliable: true });
             }
 
-            this.state.agentState = 'idle';
+            
             this.notification.add("Microphone muted.", { type: "warning" });
         }
     }
@@ -210,8 +228,7 @@ export class AIChatView extends Component {
             const aidenSpeaking = speakers.some(s => s.identity !== this.state.userName);
             if (aidenSpeaking) {
                 if (this.state.agentState !== 'idle') this.state.agentState = 'speaking';
-                // Remove thinking bubble immediately when Aiden starts speaking
-                this.state.messages = this.state.messages.filter(m => m.id !== 'thinking-bubble');
+                this._hideTypingIndicator();
             } else if (this.state.agentState === 'speaking') {
                 this.speakTimeout = setTimeout(() => {
                     if (this.state.agentState === 'speaking') {
@@ -230,19 +247,10 @@ export class AIChatView extends Component {
             try {
                 const data = JSON.parse(strData);
                 if (data.role === 'system' && data.status === 'thinking') {
-                    this.state.agentState = 'thinking';
-                    // FIX: REMOVED the line that auto-muted the microphone here!
-
-                    if (!this.state.messages.find(m => m.id === 'thinking-bubble')) {
-                        this.state.messages.push({
-                            id: 'thinking-bubble', role: 'ai',
-                            content: "\ud83e\udd14 \ud83d\udcad"
-                        });
-                        this._scrollToBottom();
-                    }
+                    this._showTypingIndicator();
                 }
                 else if (data.role === 'system' && data.status === 'done') {
-                    this.state.messages = this.state.messages.filter(m => m.id !== 'thinking-bubble');
+                    this._hideTypingIndicator();
                     // Only resume mic if user is in voice mode
                     if (this.state.agentState === 'thinking') {
                         this.state.agentState = this.lastInputMethod === 'voice' ? 'listening' : 'idle';
@@ -252,7 +260,7 @@ export class AIChatView extends Component {
                     }
                 }
                 else if (data.role === 'ai') {
-                    this.state.messages = this.state.messages.filter(m => m.id !== 'thinking-bubble');
+                    this._hideTypingIndicator();
                     this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeAssistantReply(data.text) });
                     this._scrollToBottom();
                     this._focusInput();
@@ -284,12 +292,12 @@ export class AIChatView extends Component {
         
         this.state.messages.push({ id: Date.now(), role: 'user', content: text });
         this._scrollToBottom();
-        this.state.agentState = 'thinking';
+        this._showTypingIndicator();
         
         try {
             const response = await this.orm.call("ai.chat.session", "action_get_ai_response_voice", [this.state.activeSessionId, text, false, true]);
             // Text mode: always return to idle, never re-enable mic
-            if (this.state.agentState === 'thinking') this.state.agentState = 'idle';
+            
             if (response && response.ai_text) {
                 this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeAssistantReply(response.ai_text) });
                 this._scrollToBottom();
@@ -297,9 +305,10 @@ export class AIChatView extends Component {
             }
         } catch (error) {
             // Text mode: on error, stay idle \u2014 do not re-enable mic
-            this.state.agentState = 'idle';
+            
         } finally {
             this.state.isSending = false;
+            this._hideTypingIndicator();
             this._focusInput();
         }
     }

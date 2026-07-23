@@ -107,6 +107,21 @@
                                 </div>
                             </div>
                         </t>
+
+                        <t t-if="state.isTyping">
+                            <div class="d-flex w-100 mb-4 justify-content-start">
+                                <div class="d-flex w-100 flex-row" style="max-width: 90%;">
+                                    <div class="message-box-content text-start">
+                                        <div class="fw-bold small text-uppercase text-muted mb-1 opacity-75 px-2">Aiden</div>
+                                        <div class="typing-indicator-bubble ai-bubble-pro">
+                                            <span class="typing-dot"></span>
+                                            <span class="typing-dot"></span>
+                                            <span class="typing-dot"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
                     </div>
 
                     <div class="p-3 bg-light border-top shadow-sm position-relative">
@@ -114,12 +129,11 @@
                             <textarea t-ref="inputRef" t-model="state.userInput" t-att-disabled="state.isSending" class="form-control border-0 shadow-none bg-transparent flex-grow-1" rows="1" placeholder="Message Aiden..." style="padding-left: 20px; font-size: 1.1rem; resize: none;" t-on-keydown="(e) => e.key === 'Enter' &amp;&amp; !e.shiftKey &amp;&amp; !this.state.isSending &amp;&amp; (e.preventDefault() || this.sendMessage())"/>
 
                             <div class="px-2 d-flex justify-content-center align-items-center">
-                                <button t-attf-class="btn rounded-circle shadow-lg d-flex align-items-center justify-content-center text-white #{state.agentState === 'listening' ? 'bg-danger animate-pulse' : (state.agentState === 'thinking' ? 'bg-warning' : (state.agentState === 'speaking' ? 'bg-success' : 'bg-primary'))}"
+                                <button t-attf-class="btn rounded-circle shadow-lg d-flex align-items-center justify-content-center text-white #{state.agentState === 'listening' ? 'bg-danger animate-pulse' : (state.agentState === 'speaking' ? 'bg-success' : 'bg-primary')}"
                                         style="width: 55px; height: 55px; transition: all 0.3s ease;"
                                         t-on-click="() => this.handleMainButtonClick()">
                                     <t t-if="state.agentState === 'idle'"><i class="fa fa-lg fa-microphone"/></t>
                                     <t t-if="state.agentState === 'listening'"><i class="fa fa-lg fa-stop"/></t>
-                                    <t t-if="state.agentState === 'thinking'"><i class="fa fa-lg fa-spinner fa-spin"/></t>
                                     <t t-if="state.agentState === 'speaking'"><i class="fa fa-lg fa-stop"/></t>
                                 </button>
                             </div>
