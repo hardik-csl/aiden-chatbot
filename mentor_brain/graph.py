@@ -487,7 +487,10 @@ def sales_quiz_agent(state: OnboardingState):
     # ==========================================
     # DEV CHEAT CODE: INSTANTLY PASS THE QUIZ
     # ==========================================
-    if "/pass" in user_msg:
+    if "/pass" in user_msg and (
+        "are you ready to take your 5-question mcq test" in last_ai_msg or
+        "reply with your 5 answers" in last_ai_msg
+    ):
         next_modules = {"1.1": "1.2", "1.2": "1.3", "1.3": "1.4", "1.4": "1.5", "1.5": "2.1", "2.1": "2.2",
                         "2.2": "2.3", "2.3": "3.1", "3.1": "3.2", "3.2": "3.3", "3.3": "4.1"}
         new_mod = next_modules.get(module, "4.1")
@@ -628,6 +631,13 @@ def roleplay_agent(state: OnboardingState):
     track = state.get("department_track", "sales_odoo")
     part = state.get("sales_part", 0)
 
+    if part not in (0, 1, 2):
+        part = 0
+
+    # HARDCODED: /sim restarts roleplay from briefing
+    if "/sim" in user_msg:
+        part = 0
+
     # --- SCENARIO GENERATOR ---
     if "odoo" in track:
         prospect_name = "Rahul Pandey"
@@ -725,7 +735,7 @@ Welcome to your final test. We are going to simulate a live sales call. There is
     # Fallback
     return {"messages": [AIMessage(
         content="I'm sorry, the simulation got confused. Type `/endcall` to force finish, or type `/pass` to skip.")],
-            "current_step": "end", "sales_module": "4.1", "roleplay_mode": True}
+        "current_step": "end", "sales_module": "4.1", "sales_part": 0, "roleplay_mode": True}
 
 
 # ==========================================
@@ -739,11 +749,20 @@ class IntentRouter(BaseModel):
 
 def route_intent_node(state: OnboardingState):
     """The first node in the graph. Classifies intent WITH robust context."""
+    messages = state.get("messages", [])
+    
+    # HARDCODED: /sim always starts roleplay, regardless of DB state or LLM
+    user_msg = ""
+    for msg in reversed(messages):
+        if getattr(msg, 'type', '') == 'human':
+            user_msg = msg.content.lower()
+            break
+    if "/sim" in user_msg:
+        return {"intent": "start_roleplay", "roleplay_mode": True}
+    
     # ROLEPLAY MODE SHORTCUT: If we're in roleplay, bypass LLM classification
     if state.get("roleplay_mode", False):
         return {"intent": "start_roleplay", "roleplay_mode": True}
-    
-    messages = state.get("messages", [])
     
     # Safely extract the exact last AI message and last Human message
     ai_msg = ""
@@ -794,9 +813,17 @@ def route_based_on_intent(state: OnboardingState) -> str:
         return "qa_node"
     
     elif intent == "skip_quiz":
-        # Intercept and route back to proper conversational fallback
         if current_step == "end":
-            return "sales_quiz_node"
+            messages = state.get("messages", [])
+            last_ai_msg = ""
+            if len(messages) > 1:
+                for msg in reversed(messages[:-1]):
+                    if getattr(msg, 'role', '') in ['ai', 'bot'] or isinstance(msg, AIMessage):
+                        last_ai_msg = msg.content.lower()
+                        break
+            if "are you ready to take your 5-question mcq test" in last_ai_msg or \
+               "reply with your 5 answers" in last_ai_msg:
+                return "sales_quiz_node"
         return "greet_node"
         
     elif intent == "start_roleplay":

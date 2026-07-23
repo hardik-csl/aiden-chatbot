@@ -433,7 +433,7 @@ class AIChatSession(models.Model):
                 "sales_module": learning_journey.current_module or "1.1",
                 "sales_part": learning_journey.current_part or 0,
                 "learning_journey_id": learning_journey.id,
-                "roleplay_mode": (learning_journey.current_module == "4.1" and learning_journey.current_part >= 1) or (learning_journey.current_module == "4.1" and learning_journey.current_part == 0 and "/sim" in (user_message_str or "").lower())
+                "roleplay_mode": learning_journey.current_module == "4.1"
             }
 
             # 5. Invoke LangGraph Brain
