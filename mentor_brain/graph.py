@@ -8,10 +8,12 @@ except ImportError:  # pragma: no cover - allows direct top-level imports in tes
 # 1. Load repo env files BEFORE importing LangChain/LangGraph settings
 load_project_env()
 
-from typing import Annotated, TypedDict
+from typing import Annotated, Any, TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
 from langgraph.graph import StateGraph, END
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+import json
 
 from .state import OnboardingState
 from .embeddings import get_embeddings
@@ -632,6 +634,21 @@ class ScenarioData(BaseModel):
     prospect_objections: str = Field(description="Likely objections or pushback the prospect will raise")
     trainee_objectives: str = Field(description="What the trainee should achieve during the roleplay")
     success_criteria: str = Field(description="Clear success metrics for the trainee")
+
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_complex_types(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        for key, value in data.items():
+            if isinstance(value, dict):
+                data[key] = json.dumps(value, ensure_ascii=False)
+            elif isinstance(value, list):
+                items = []
+                for item in value:
+                    items.append(json.dumps(item, ensure_ascii=False) if isinstance(item, (dict, list)) else str(item))
+                data[key] = "\n".join(items)
+        return data
 
 
 def generate_scenario(state: OnboardingState) -> dict:
