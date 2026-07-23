@@ -33,6 +33,10 @@ class AILearningJourney(models.Model):
     roleplay_passed = fields.Boolean(string="Final Simulation Passed", default=False)
     quiz_scores = fields.Json(string="Quiz Scores")
 
+    # 7. Dynamic Roleplay Scenario
+    roleplay_scenario = fields.Text(string="Active Roleplay Scenario")
+    roleplay_persona = fields.Char(string="Roleplay Persona")
+
     _sql_constraints = [
         ('unique_user_track', 'unique(user_id, department_track)', 'A user can only have one active journey per track!')
     ]

@@ -433,7 +433,9 @@ class AIChatSession(models.Model):
                 "sales_module": learning_journey.current_module or "1.1",
                 "sales_part": learning_journey.current_part or 0,
                 "learning_journey_id": learning_journey.id,
-                "roleplay_mode": learning_journey.current_module == "4.1"
+                "roleplay_mode": learning_journey.current_module == "4.1",
+                "scenario": learning_journey.roleplay_scenario or "",
+                "roleplay_persona": learning_journey.roleplay_persona or "Prospect"
             }
 
             # 5. Invoke LangGraph Brain
@@ -469,7 +471,9 @@ class AIChatSession(models.Model):
                 'department_track': result.get("department_track", learning_journey.department_track),
                 'current_phase': result.get("sales_phase", learning_journey.current_phase),
                 'current_module': result.get("sales_module", learning_journey.current_module),
-                'current_part': result.get("sales_part", learning_journey.current_part)
+                'current_part': result.get("sales_part", learning_journey.current_part),
+                'roleplay_scenario': result.get("scenario", learning_journey.roleplay_scenario),
+                'roleplay_persona': result.get("roleplay_persona", learning_journey.roleplay_persona)
             })
 
             # 7. Save AI Message

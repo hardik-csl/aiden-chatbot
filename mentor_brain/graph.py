@@ -625,6 +625,75 @@ def sales_quiz_agent(state: OnboardingState):
         return {"messages": [response], "current_step": "end"}
 
 
+class ScenarioData(BaseModel):
+    customer_persona: str = Field(description="Full name and title of the prospect")
+    company_background: str = Field(description="Industry, size, and market position of the prospect's company")
+    business_problem: str = Field(description="Current pain points or challenges driving this sales interaction")
+    prospect_objections: str = Field(description="Likely objections or pushback the prospect will raise")
+    trainee_objectives: str = Field(description="What the trainee should achieve during the roleplay")
+    success_criteria: str = Field(description="Clear success metrics for the trainee")
+
+
+def generate_scenario(state: OnboardingState) -> dict:
+    """Dynamically generate a realistic sales roleplay scenario using the LLM."""
+    employee_name = state.get("employee_name", "trainee")
+    track = state.get("department_track", "sales_odoo")
+    track_name = "Odoo" if "odoo" in track else "Salesforce"
+    module = state.get("sales_module", "1.1")
+    messages = state.get("messages", [])
+
+    history_context = ""
+    if messages:
+        recent_sales_msgs = []
+        for msg in reversed(messages):
+            if getattr(msg, 'role', '') in ['ai', 'bot'] or isinstance(msg, AIMessage):
+                if "Take your time to review" in msg.content or "Type 'ready'" in msg.content:
+                    recent_sales_msgs.append(msg.content)
+                    if len(recent_sales_msgs) >= 3:
+                        break
+        if recent_sales_msgs:
+            history_context = "\n".join(reversed(recent_sales_msgs))
+
+    prompt = f"""
+    You are a sales training scenario designer for CSL (Cloud Science Labs).
+
+    TRAINEE: {employee_name}
+    TRACK: {track_name}
+    CURRENT MODULE: {module}
+
+    {history_context}
+
+    Generate a completely unique, realistic B2B sales roleplay scenario.
+
+    REQUIREMENTS:
+    - Customer persona must include a realistic full name and job title appropriate for a {track_name} enterprise sale.
+    - Company background must be a plausible mid-market or enterprise company.
+    - Business problem must relate to real-world challenges relevant to {track_name} deployments.
+    - Prospect objections must be specific, not generic ("We don't have budget" is too generic; make it specific to their situation).
+    - Trainee objectives must include at least 3 concrete actions (e.g., uncover pain, demo value, schedule follow-up).
+    - Success criteria must be measurable (e.g., identified 2 pain points, booked next meeting, addressed all objections).
+
+    DO NOT reuse the same names, companies, or industries from previous examples.
+    """
+
+    result = generate_response([
+        SystemMessage(content=prompt),
+        HumanMessage(content=f"Generate a sales roleplay scenario for module {module} on the {track_name} track.")
+    ], output_schema=ScenarioData)
+
+    scenario_text = (
+        f"**Personal:** {result.customer_persona}\n"
+        f"**Company:** {result.company_background}\n"
+        f"**Problem:** {result.business_problem}\n"
+        f"**Objections:** {result.prospect_objections}\n"
+        f"**Your Goals:** {result.trainee_objectives}\n"
+        f"**Success Criteria:** {result.success_criteria}"
+    )
+
+    persona_name = result.customer_persona.split("\n")[0].strip() if result.customer_persona else "Prospect"
+    return {"scenario": scenario_text, "roleplay_persona": persona_name}
+
+
 def roleplay_agent(state: OnboardingState):
     """Phase 4: The Live Roleplay Simulator & Debrief Engine"""
     user_msg = state["messages"][-1].content.lower()
@@ -639,12 +708,13 @@ def roleplay_agent(state: OnboardingState):
         part = 0
 
     # --- SCENARIO GENERATOR ---
-    if "odoo" in track:
-        prospect_name = "Rahul Pandey"
-        scenario = "Rahul is the CTO of Altus Tech, a mid-sized retail company in Dubai. They are currently using 4 different tools for Inventory, Accounting, POS, and HR. Things are disjointed and costly. Your goal: Uncover his pain points and pitch Odoo's 'One System' value."
+    if part == 0:
+        generated = generate_scenario(state)
+        scenario = generated["scenario"]
+        roleplay_persona = generated["roleplay_persona"]
     else:
-        prospect_name = "Sarah Jenkins"
-        scenario = "Sarah is the VP of Sales at FinServe NY, a financial services firm. They are using HubSpot, but her enterprise sales team is complaining that it lacks complex reporting and deep custom objects. Your goal: Pitch Salesforce's enterprise architecture."
+        scenario = state.get("scenario", "")
+        roleplay_persona = state.get("roleplay_persona", "Prospect")
 
     # ==========================================
     # STATE 0: THE BRIEFING
@@ -654,23 +724,23 @@ def roleplay_agent(state: OnboardingState):
 Welcome to your final test. We are going to simulate a live sales call. There is no pass or fail here?just practice and improvement.
 
 **Your Target Prospect:**
-- **Name:** {prospect_name}
+- **Name:** {roleplay_persona}
 - **Context:** {scenario}
 
 **Instructions:**
-1. I will play the role of {prospect_name}. I might give you objections like "We don't have budget" or "We are too busy to migrate."
+1. I will play the role of {roleplay_persona}. I might give you objections based on their unique situation.
 2. Handle the objections, try to use BANT, and push for a follow-up meeting.
 3. When you feel the call is over, simply type **`/endcall`** to hang up and get your feedback.
 
 *(Type 'ready' to dial the number).*"""
-        return {"messages": [AIMessage(content=briefing)], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True}
+        return {"messages": [AIMessage(content=briefing)], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
 
     # ==========================================
     # STATE 1: START THE CALL
     # ==========================================
     if part == 1 and "ready" in user_msg:
-        start_msg = f"*(Ring ring...)*\n\nHello, this is {prospect_name}. I'm stepping into a meeting soon, how can I help you?"
-        return {"messages": [AIMessage(content=start_msg)], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True}
+        start_msg = f"*(Ring ring...)*\n\nHello, this is {roleplay_persona}. I'm stepping into a meeting soon, how can I help you?"
+        return {"messages": [AIMessage(content=start_msg)], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
 
     # ==========================================
     # STATE 2: THE ACTIVE CALL & DEBRIEF
@@ -715,27 +785,29 @@ Welcome to your final test. We are going to simulate a live sales call. There is
             # Keep the Roleplay going using the creative LLM
             context = get_sales_context("Simulations Cold Call Objections", track, doc_type="simulation")
             system_prompt = SystemMessage(content=f"""
-            You are {prospect_name}. You are currently on a cold call with a CSL sales rep.
+            You are {roleplay_persona}. You are currently on a cold call with a CSL sales rep.
 
-            YOUR CONTEXT: {scenario}
+            YOUR CONTEXT:
+            {scenario}
+
             TRAINING CONTEXT: {context}
 
             RULES:
-            1. Act like a real, slightly guarded prospect. Keep your answers brief and conversational (1-3 sentences max).
-            2. Push back. Give objections regarding time, budget, or current software.
-            3. DO NOT break character. DO NOT offer advice. You are the prospect.
+             1. Act like a real, slightly guarded prospect. Keep your answers brief and conversational (1-3 sentences max).
+             2. Push back. Give objections regarding time, budget, or current software.
+             3. DO NOT break character. DO NOT offer advice. You are the prospect.
             """)
 
             # Use the new sliding window for consistent history across nodes
             history = trim_history(state.get("messages", []), limit=10)
             response = generate_response([system_prompt] + history, temperature=0.7)
 
-            return {"messages": [response], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True}
+            return {"messages": [response], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
 
     # Fallback
     return {"messages": [AIMessage(
         content="I'm sorry, the simulation got confused. Type `/endcall` to force finish, or type `/pass` to skip.")],
-        "current_step": "end", "sales_module": "4.1", "sales_part": 0, "roleplay_mode": True}
+        "current_step": "end", "sales_module": "4.1", "sales_part": 0, "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
 
 
 # ==========================================
