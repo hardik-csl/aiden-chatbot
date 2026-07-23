@@ -11,7 +11,7 @@ load_project_env()
 from typing import Annotated, Any, TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
 from langgraph.graph import StateGraph, END
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .state import OnboardingState
 from .embeddings import get_embeddings
@@ -626,12 +626,14 @@ def sales_quiz_agent(state: OnboardingState):
 
 
 class ScenarioData(BaseModel):
-    customer_persona: Any = Field(description="Full name and title of the prospect")
-    company_background: Any = Field(description="Industry, size, and market position of the prospect's company")
-    business_problem: Any = Field(description="Current pain points or challenges driving this sales interaction")
-    prospect_objections: Any = Field(description="Likely objections or pushback the prospect will raise")
-    trainee_objectives: Any = Field(description="What the trainee should achieve during the roleplay")
-    success_criteria: Any = Field(description="Clear success metrics for the trainee")
+    model_config = ConfigDict(extra="ignore")
+
+    customer_persona: Any = None
+    company_background: Any = None
+    business_problem: Any = None
+    prospect_objections: Any = None
+    trainee_objectives: Any = None
+    success_criteria: Any = None
 
 
 def _format_value(value: Any, indent: int = 0) -> str:
@@ -715,13 +717,26 @@ def generate_scenario(state: OnboardingState) -> dict:
     DO NOT reuse the same names, companies, or industries from previous examples.
     """
 
-    result = generate_response([
-        SystemMessage(content=prompt),
-        HumanMessage(content=f"Generate a sales roleplay scenario for module {module} on the {track_name} track.")
-    ], output_schema=ScenarioData)
+    try:
+        result = generate_response([
+            SystemMessage(content=prompt),
+            HumanMessage(content=f"Generate a sales roleplay scenario for module {module} on the {track_name} track.")
+        ], output_schema=ScenarioData)
+    except ValidationError:
+        result = ScenarioData()
 
     payload = result.model_dump()
     scenario_text = format_scenario(payload)
+
+    if not scenario_text.strip():
+        scenario_text = (
+            f"**Customer Persona:** A decision-maker at a {track_name} company facing operational inefficiencies.\n"
+            f"**Company Background:** A mid-market enterprise seeking to modernize its tech stack.\n"
+            f"**Business Problem:** Legacy systems are creating friction and missed opportunities.\n"
+            f"**Prospect Objections:** Budget constraints, change resistance, and timing concerns.\n"
+            f"**Trainee Objectives:** Uncover pain, demo value, and secure a follow-up meeting.\n"
+            f"**Success Criteria:** Identify at least 2 pain points and book a next step."
+        )
 
     persona_raw = payload.get("customer_persona")
     if isinstance(persona_raw, dict):
