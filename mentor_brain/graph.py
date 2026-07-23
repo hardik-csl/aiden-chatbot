@@ -11,9 +11,7 @@ load_project_env()
 from typing import Annotated, Any, TypedDict
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, BaseMessage
 from langgraph.graph import StateGraph, END
-from pydantic import BaseModel, Field, model_validator
-
-import json
+from pydantic import BaseModel, Field
 
 from .state import OnboardingState
 from .embeddings import get_embeddings
@@ -628,27 +626,51 @@ def sales_quiz_agent(state: OnboardingState):
 
 
 class ScenarioData(BaseModel):
-    customer_persona: str = Field(description="Full name and title of the prospect")
-    company_background: str = Field(description="Industry, size, and market position of the prospect's company")
-    business_problem: str = Field(description="Current pain points or challenges driving this sales interaction")
-    prospect_objections: str = Field(description="Likely objections or pushback the prospect will raise")
-    trainee_objectives: str = Field(description="What the trainee should achieve during the roleplay")
-    success_criteria: str = Field(description="Clear success metrics for the trainee")
+    customer_persona: Any = Field(description="Full name and title of the prospect")
+    company_background: Any = Field(description="Industry, size, and market position of the prospect's company")
+    business_problem: Any = Field(description="Current pain points or challenges driving this sales interaction")
+    prospect_objections: Any = Field(description="Likely objections or pushback the prospect will raise")
+    trainee_objectives: Any = Field(description="What the trainee should achieve during the roleplay")
+    success_criteria: Any = Field(description="Clear success metrics for the trainee")
 
-    @model_validator(mode="before")
-    @classmethod
-    def coerce_complex_types(cls, data: Any) -> Any:
-        if not isinstance(data, dict):
-            return data
-        for key, value in data.items():
-            if isinstance(value, dict):
-                data[key] = json.dumps(value, ensure_ascii=False)
-            elif isinstance(value, list):
-                items = []
-                for item in value:
-                    items.append(json.dumps(item, ensure_ascii=False) if isinstance(item, (dict, list)) else str(item))
-                data[key] = "\n".join(items)
-        return data
+
+def _format_value(value: Any, indent: int = 0) -> str:
+    prefix = "  " * indent
+    if isinstance(value, str):
+        return value if value else "N/A"
+    if isinstance(value, dict):
+        lines = []
+        for key, val in value.items():
+            lines.append(f"{prefix}- **{key.replace('_', ' ').title()}:** {_format_value(val, indent + 1)}")
+        return "\n".join(lines) if lines else "N/A"
+    if isinstance(value, list):
+        lines = []
+        for item in value:
+            lines.append(f"{prefix}- {_format_value(item, indent + 1)}")
+        return "\n".join(lines) if lines else "N/A"
+    return str(value) if value is not None else "N/A"
+
+
+def format_scenario(data: dict[str, Any]) -> str:
+    order = [
+        "customer_persona",
+        "company_background",
+        "business_problem",
+        "prospect_objections",
+        "trainee_objectives",
+        "success_criteria",
+    ]
+    lines = []
+    for key in order:
+        if key not in data:
+            continue
+        value = data[key]
+        if value in (None, "", []):
+            continue
+        lines.append(f"**{key.replace('_', ' ').title()}:**")
+        lines.append(_format_value(value))
+        lines.append("")
+    return "\n".join(lines).strip()
 
 
 def generate_scenario(state: OnboardingState) -> dict:
@@ -698,16 +720,17 @@ def generate_scenario(state: OnboardingState) -> dict:
         HumanMessage(content=f"Generate a sales roleplay scenario for module {module} on the {track_name} track.")
     ], output_schema=ScenarioData)
 
-    scenario_text = (
-        f"**Personal:** {result.customer_persona}\n"
-        f"**Company:** {result.company_background}\n"
-        f"**Problem:** {result.business_problem}\n"
-        f"**Objections:** {result.prospect_objections}\n"
-        f"**Your Goals:** {result.trainee_objectives}\n"
-        f"**Success Criteria:** {result.success_criteria}"
-    )
+    payload = result.model_dump()
+    scenario_text = format_scenario(payload)
 
-    persona_name = result.customer_persona.split("\n")[0].strip() if result.customer_persona else "Prospect"
+    persona_raw = payload.get("customer_persona")
+    if isinstance(persona_raw, dict):
+        persona_name = persona_raw.get("name") or persona_raw.get("full_name") or "Prospect"
+    elif isinstance(persona_raw, str):
+        persona_name = persona_raw.split("\n")[0].strip() or "Prospect"
+    else:
+        persona_name = "Prospect"
+
     return {"scenario": scenario_text, "roleplay_persona": persona_name}
 
 
