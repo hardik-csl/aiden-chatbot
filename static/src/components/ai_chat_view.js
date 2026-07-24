@@ -23,6 +23,7 @@ export class AIChatView extends Component {
             isSending: false,
             isCameraOn: false,
             isTyping: false,
+            isVideoPanelVisible: false,
         });
 
         this.videoRef = useRef("videoRef");
@@ -44,14 +45,7 @@ export class AIChatView extends Component {
         });
 
         onMounted(async () => {
-            // Give the DOM and browser a split second to settle before requesting camera
-            setTimeout(async () => {
-                if (!this.state.isCameraOn) {
-                    console.log("Auto-starting camera...");
-                    await this.toggleCamera();
-                }
-                this._focusInput();
-            }, 500);
+            this._focusInput();
         });
 
         onWillUnmount(() => {
@@ -86,6 +80,13 @@ export class AIChatView extends Component {
     }
 
     toggleSidebar() { this.state.isSidebarOpen = !this.state.isSidebarOpen; }
+
+    toggleVideoPanel() {
+        this.state.isVideoPanelVisible = !this.state.isVideoPanelVisible;
+        if (!this.state.isVideoPanelVisible) {
+            this.stopCamera();
+        }
+    }
 
     renderMarkdown(text) {
         const safeText = this._normalizeText(text);

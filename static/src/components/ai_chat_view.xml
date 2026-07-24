@@ -1,31 +1,32 @@
 <templates>
     <t t-name="odoo_openai_chat.AIChatView" owl="1">
-        <div class="o_ai_chat_app d-flex h-100 bg-white position-relative">
+        <div class="o_ai_chat_app d-flex h-100 bg-white position-relative overflow-hidden">
 
+            <!-- Compact Sidebar -->
             <t t-if="state.isSidebarOpen">
-                <div class="o_sidebar d-flex flex-column border-end bg-light shadow-sm" style="width: 280px; min-width: 280px; z-index: 10;">
-                    <div class="p-4 bg-white border-bottom shadow-sm d-flex justify-content-between align-items-center">
+                <div class="o_sidebar d-flex flex-column border-end bg-light position-relative" style="width: 260px; min-width: 260px; z-index: 10;">
+                    <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
                         <button class="btn btn-primary rounded-pill px-3 py-2 shadow-sm fw-bold border-0 flex-grow-1 me-2"
                                 t-on-click="() => this.createNewChat()"
-                                style="background: #714B67;">
+                                style="background: #714B67; font-size: 0.9rem;">
                             <i class="fa fa-plus-circle me-1"/> New
                         </button>
-                        <button class="btn btn-light border rounded text-muted px-3 py-2 shadow-sm" t-on-click="() => this.toggleSidebar()" title="Close Sidebar">
+                        <button class="btn btn-light border rounded text-muted px-2 py-2 shadow-sm" t-on-click="() => this.toggleSidebar()" title="Close Sidebar" style="width: 36px; height: 36px;">
                             <i class="fa fa-chevron-left"/>
                         </button>
                     </div>
-                    <div class="flex-grow-1 overflow-auto px-3 py-3">
+                    <div class="flex-grow-1 overflow-auto px-2 py-2">
                         <t t-foreach="state.sessions" t-as="session" t-key="session.id">
-                            <div t-attf-class="p-3 mb-2 rounded-4 cursor-pointer d-flex align-items-center justify-content-between sidebar-item-light transition-all #{state.activeSessionId == session.id ? 'active-sidebar shadow-sm' : ''}"
+                            <div t-attf-class="p-2 mb-1 rounded-3 cursor-pointer d-flex align-items-center justify-content-between sidebar-item-light transition-all #{state.activeSessionId == session.id ? 'active-sidebar shadow-sm' : ''}"
                                  t-on-click="() => this.selectSession(session.id)">
                                 <div class="d-flex align-items-center flex-grow-1 overflow-hidden">
-                                    <i t-attf-class="fa fa-commenting-o me-2 #{state.activeSessionId == session.id ? 'text-primary' : 'text-muted'}"/>
-                                    <span t-esc="session.name" class="text-truncate small fw-semibold"/>
+                                    <i t-attf-class="fa fa-commenting-o me-2 #{state.activeSessionId == session.id ? 'text-primary' : 'text-muted'}" style="font-size: 0.85rem;"/>
+                                    <span t-esc="session.name" class="text-truncate small fw-medium"/>
                                 </div>
                                 <div class="d-flex align-items-center">
                                     <i class="fa fa-trash ms-2 text-danger opacity-50 small delete-icon"
                                        t-on-click.stop="() => this.deleteSession(session.id)"
-                                       style="cursor: pointer;"/>
+                                       style="cursor: pointer; font-size: 0.8rem;"/>
                                 </div>
                             </div>
                         </t>
@@ -33,74 +34,67 @@
                 </div>
             </t>
 
-            <div class="d-flex flex-row flex-grow-1 bg-white position-relative">
+            <div class="d-flex flex-column flex-grow-1 bg-white position-relative min-w-0">
 
-                <button t-if="!state.isSidebarOpen"
-                        class="btn btn-light shadow-sm border position-absolute rounded-pill"
-                        t-on-click="() => this.toggleSidebar()"
-                        style="top: 20px; left: 20px; z-index: 100; width: 45px; height: 45px;"
-                        title="Open Sidebar">
-                    <i class="fa fa-bars text-secondary"/>
-                </button>
-
-                <div class="o_avatar_panel d-flex flex-column border-end bg-dark p-4 align-items-center justify-content-center" style="width: 45%; min-width: 400px; position: relative;">
-                    <div t-attf-class="meeting-tile position-relative bg-dark rounded-4 shadow-lg d-flex flex-column align-items-center justify-content-center mb-4 #{state.agentState === 'speaking' ? 'speaking-tile-glow' : ''}"
-                         style="width: 100%; max-width: 450px; aspect-ratio: 16/9; overflow: hidden; border: 2px solid #495057;">
-                        <img src="/odoo_openai_chat/static/description/aiden.png" class="w-100 h-100" style="object-fit: cover; position: absolute; top: 0; left: 0; z-index: 1;" onerror="this.src='/odoo_openai_chat/static/description/icon.png'"/>
-                        <div class="position-absolute bottom-0 start-0 m-3 px-3 py-1 bg-dark text-white rounded-pill opacity-75 shadow-sm d-flex align-items-center" style="z-index: 3;">
-                            <i class="fa fa-robot me-2"/> Aiden
-                            <t t-if="state.agentState === 'speaking'"><i class="fa fa-volume-up ms-2 text-success animate-pulse"/></t>
-                            <t t-if="state.agentState === 'thinking'"><i class="fa fa-spinner fa-spin ms-2 text-warning"/></t>
+                <!-- Compact Header -->
+                <div class="d-flex align-items-center justify-content-between px-4 py-3 border-bottom bg-white flex-shrink-0">
+                    <div class="d-flex align-items-center gap-3">
+                        <button t-if="!state.isSidebarOpen"
+                                class="btn btn-light border rounded d-flex align-items-center justify-content-center"
+                                t-on-click="() => this.toggleSidebar()"
+                                style="width: 36px; height: 36px;"
+                                title="Open Sidebar">
+                            <i class="fa fa-bars text-secondary" style="font-size: 0.9rem;"/>
+                        </button>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background: #714B67;">
+                                <i class="fa fa-robot text-white" style="font-size: 0.85rem;"/>
+                            </div>
+                            <div>
+                                <div class="fw-semibold small text-dark mb-0">Aiden</div>
+                                <div class="d-flex align-items-center gap-1" style="font-size: 0.75rem;">
+                                    <span t-attf-class="badge rounded-pill #{state.agentState === 'speaking' ? 'bg-success' : (state.agentState === 'listening' ? 'bg-danger' : (state.agentState === 'thinking' ? 'bg-warning' : 'bg-secondary'))}"
+                                          style="font-size: 0.65rem; padding: 0.2em 0.5em;">
+                                        <t t-if="state.agentState === 'idle'">Online</t>
+                                        <t t-if="state.agentState === 'listening'">Listening</t>
+                                        <t t-if="state.agentState === 'thinking'">Thinking</t>
+                                        <t t-if="state.agentState === 'speaking'">Speaking</t>
+                                    </span>
+                                </div>
+                            </div>
                         </div>
                     </div>
-
-                    <div t-attf-class="meeting-tile position-relative bg-secondary rounded-4 shadow-lg d-flex flex-column align-items-center justify-content-center #{state.agentState === 'listening' ? 'listening-tile-glow' : ''}"
-                         style="width: 100%; max-width: 450px; aspect-ratio: 16/9; overflow: hidden; border: 2px solid #495057;">
-                        <!-- Local Video Feed -->
-                        <video t-ref="videoRef" 
-                               autoplay="1" 
-                               playsinline="1" 
-                               muted="1" 
-                               t-att-class="state.isCameraOn ? 'w-100 h-100 position-absolute top-0 start-0 d-block' : 'd-none'" 
-                               style="object-fit: cover; z-index: 1; transform: scaleX(-1);"/>
-
-                        <!-- Placeholder Avatar -->
-                        <div t-if="!state.isCameraOn" class="rounded-circle shadow-lg user-avatar-bg d-flex align-items-center justify-content-center" style="width: 140px; height: 140px; z-index: 2;">
-                            <i class="fa fa-user text-white" style="font-size: 4rem;"/>
-                        </div>
-
-                        <!-- User Label -->
-                        <div class="position-absolute bottom-0 start-0 m-3 px-3 py-1 bg-dark text-white rounded-pill opacity-75 shadow-sm d-flex align-items-center" style="z-index: 3;">
-                            <i class="fa fa-user me-2"/> <t t-esc="state.userName"/>
-                            <t t-if="state.agentState === 'listening'"><i class="fa fa-microphone ms-2 text-danger animate-pulse"/></t>
-                        </div>
-
-                        <!-- Camera Toggle -->
-                        <div class="position-absolute bottom-0 end-0 m-3" style="z-index: 4;">
-                            <button class="btn btn-dark rounded-circle shadow-sm d-flex align-items-center justify-content-center opacity-75 hover-opacity-100" 
-                                    t-on-click="() => this.toggleCamera()"
-                                    style="width: 40px; height: 40px;">
-                                <i t-attf-class="fa #{state.isCameraOn ? 'fa-video-camera' : 'fa-video-camera text-danger'}"/>
-                            </button>
-                        </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-light border rounded d-flex align-items-center justify-content-center"
+                                t-on-click="() => this.toggleVideoPanel()"
+                                style="width: 36px; height: 36px;"
+                                title="Toggle video">
+                            <i t-attf-class="fa #{state.isVideoPanelVisible ? 'fa-video-camera text-primary' : 'fa-video-camera'}"/>
+                        </button>
                     </div>
                 </div>
 
-                <div class="o_chat_area d-flex flex-column flex-grow-1" style="width: 55%;">
-                    <div class="o_chat_messages p-4 p-md-5 flex-grow-1 overflow-auto bg-white" id="chat_container">
-                        <t t-if="state.activeSessionId and state.messages.length === 0">
-                            <div class="h-100 d-flex flex-column align-items-center justify-content-center text-center animate__animated animate__fadeIn">
-                                <h2 class="fw-bold text-muted">Aiden is Ready.</h2>
-                                <p class="text-muted fs-5">Click the microphone to speak, or type a message.</p>
-                            </div>
-                        </t>
+                <!-- Chat Messages -->
+                <div class="o_chat_messages flex-grow-1 overflow-auto bg-white position-relative" id="chat_container">
+                    <div class="d-flex flex-column justify-content-center align-items-center h-100 text-center px-3" t-if="state.activeSessionId and state.messages.length === 0">
+                        <div class="rounded-circle d-flex align-items-center justify-content-center mb-3" style="width: 64px; height: 64px; background: #f1f3f5;">
+                            <i class="fa fa-robot text-muted" style="font-size: 1.75rem;"/>
+                        </div>
+                        <h2 class="fw-semibold text-dark mb-2">Aiden is Ready</h2>
+                        <p class="text-muted mb-0" style="max-width: 400px;">Click the microphone to speak, or type a message to get started.</p>
+                    </div>
 
+                    <div class="d-flex flex-column px-4 py-3" style="max-width: 900px; margin: 0 auto; width: 100%;">
                         <t t-foreach="state.messages" t-as="m" t-key="m.id">
-                            <div t-attf-class="d-flex w-100 mb-4 #{m.role == 'user' ? 'justify-content-end' : 'justify-content-start'}">
-                                <div t-attf-class="d-flex w-100 #{m.role == 'user' ? 'flex-row-reverse' : 'flex-row'}" style="max-width: 90%;">
-                                    <div t-attf-class="message-box-content #{m.role == 'user' ? 'text-end' : 'text-start'}">
-                                        <div class="fw-bold small text-uppercase text-muted mb-1 opacity-75 px-2" t-esc="m.role == 'user' ? state.userName : 'Aiden'"/>
-                                        <div t-attf-class="markdown-body p-3 shadow-sm #{m.role == 'user' ? 'user-bubble-pro' : 'ai-bubble-pro'}" style="font-size: 1rem; border-radius: 20px; text-align: left;">
+                            <div t-attf-class="d-flex w-100 mb-3 #{m.role == 'user' ? 'justify-content-end' : 'justify-content-start'}">
+                                <div t-attf-class="d-flex align-items-end gap-2 #{m.role == 'user' ? 'flex-row-reverse' : 'flex-row'}" style="max-width: 75%;">
+                                    <t t-if="m.role == 'ai'">
+                                        <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; background: #714B67;">
+                                            <i class="fa fa-robot text-white" style="font-size: 0.75rem;"/>
+                                        </div>
+                                    </t>
+                                    <div t-attf-class="message-box-content flex-grow-1 #{m.role == 'user' ? 'text-end' : 'text-start'}">
+                                        <div t-attf-class="markdown-body p-3 shadow-sm #{m.role == 'user' ? 'user-bubble-pro' : 'ai-bubble-pro'}" style="font-size: 0.95rem; border-radius: 18px; text-align: left;">
                                             <t t-out="this.renderMarkdown(m.content)"/>
                                         </div>
                                     </div>
@@ -108,42 +102,94 @@
                             </div>
                         </t>
 
-                        <t t-if="state.isTyping">
-                            <div class="d-flex w-100 mb-4 justify-content-start">
-                                <div class="d-flex w-100 flex-row" style="max-width: 90%;">
-                                    <div class="message-box-content text-start">
-                                        <div class="fw-bold small text-uppercase text-muted mb-1 opacity-75 px-2">Aiden</div>
-                                        <div class="typing-indicator-bubble ai-bubble-pro">
-                                            <span class="typing-dot"></span>
-                                            <span class="typing-dot"></span>
-                                            <span class="typing-dot"></span>
-                                        </div>
-                                    </div>
+                        <!-- Floating Typing Indicator -->
+                        <div t-if="state.isTyping" class="d-flex w-100 mb-3 justify-content-start">
+                            <div class="d-flex align-items-end gap-2" style="max-width: 75%;">
+                                <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; background: #714B67;">
+                                    <i class="fa fa-robot text-white" style="font-size: 0.75rem;"/>
+                                </div>
+                                <div class="typing-indicator-bubble ai-bubble-pro">
+                                    <span class="typing-dot"></span>
+                                    <span class="typing-dot"></span>
+                                    <span class="typing-dot"></span>
                                 </div>
                             </div>
-                        </t>
+                        </div>
                     </div>
+                </div>
 
-                    <div class="p-3 bg-light border-top shadow-sm position-relative">
-                        <div class="mx-auto position-relative bg-white border rounded-pill shadow-sm d-flex align-items-center p-1" style="max-width: 95%;">
-                            <textarea t-ref="inputRef" t-model="state.userInput" t-att-disabled="state.isSending" class="form-control border-0 shadow-none bg-transparent flex-grow-1" rows="1" placeholder="Message Aiden..." style="padding-left: 20px; font-size: 1.1rem; resize: none;" t-on-keydown="(e) => e.key === 'Enter' &amp;&amp; !e.shiftKey &amp;&amp; !this.state.isSending &amp;&amp; (e.preventDefault() || this.sendMessage())"/>
+                <!-- Input Bar -->
+                <div class="p-3 bg-white border-top flex-shrink-0">
+                    <div class="mx-auto position-relative bg-white border rounded-pill shadow-sm d-flex align-items-center p-1" style="max-width: 900px;">
+                        <button class="btn btn-light rounded-circle text-muted d-flex justify-content-center align-items-center ms-1"
+                                style="width: 38px; height: 38px;"
+                                title="Attach file">
+                            <i class="fa fa-paperclip" style="font-size: 0.9rem;"/>
+                        </button>
 
-                            <div class="px-2 d-flex justify-content-center align-items-center">
-                                <button t-attf-class="btn rounded-circle shadow-lg d-flex align-items-center justify-content-center text-white #{state.agentState === 'listening' ? 'bg-danger animate-pulse' : (state.agentState === 'speaking' ? 'bg-success' : 'bg-primary')}"
-                                        style="width: 55px; height: 55px; transition: all 0.3s ease;"
-                                        t-on-click="() => this.handleMainButtonClick()">
-                                    <t t-if="state.agentState === 'idle'"><i class="fa fa-lg fa-microphone"/></t>
-                                    <t t-if="state.agentState === 'listening'"><i class="fa fa-lg fa-stop"/></t>
-                                    <t t-if="state.agentState === 'speaking'"><i class="fa fa-lg fa-stop"/></t>
-                                </button>
-                            </div>
+                        <textarea t-ref="inputRef"
+                                  t-model="state.userInput"
+                                  t-att-disabled="state.isSending"
+                                  class="form-control border-0 shadow-none bg-transparent flex-grow-1"
+                                  rows="1"
+                                  placeholder="Message Aiden..."
+                                  style="padding: 0.5rem 0.75rem; font-size: 0.95rem; resize: none; max-height: 120px;"
+                                  t-on-keydown="(e) => e.key === 'Enter' &amp;&amp; !e.shiftKey &amp;&amp; !this.state.isSending &amp;&amp; (e.preventDefault() || this.sendMessage())"/>
 
-                            <button class="btn btn-light rounded-circle text-primary d-flex justify-content-center align-items-center ms-2 me-1" style="width: 45px; height: 45px;" t-on-click="() => this.sendMessage()" t-att-disabled="state.isSending">
-                                <i class="fa fa-paper-plane"/>
+                        <div class="d-flex align-items-center gap-1 me-1">
+                            <button t-attf-class="btn rounded-circle shadow-sm d-flex align-items-center justify-content-center text-white #{state.agentState === 'listening' ? 'bg-danger animate-pulse' : (state.agentState === 'thinking' ? 'bg-warning' : (state.agentState === 'speaking' ? 'bg-success' : 'bg-primary'))}"
+                                    style="width: 40px; height: 40px; transition: all 0.2s ease;"
+                                    t-on-click="() => this.handleMainButtonClick()">
+                                <t t-if="state.agentState === 'idle'"><i class="fa fa-lg fa-microphone"/></t>
+                                <t t-if="state.agentState === 'listening'"><i class="fa fa-lg fa-stop"/></t>
+                                <t t-if="state.agentState === 'thinking'"><i class="fa fa-lg fa-spinner fa-spin"/></t>
+                                <t t-if="state.agentState === 'speaking'"><i class="fa fa-lg fa-stop"/></t>
+                            </button>
+                            <button class="btn btn-primary rounded-circle text-white d-flex justify-content-center align-items-center"
+                                    style="width: 40px; height: 40px;"
+                                    t-on-click="() => this.sendMessage()"
+                                    t-att-disabled="state.isSending">
+                                <i class="fa fa-paper-plane" style="font-size: 0.85rem;"/>
                             </button>
                         </div>
                     </div>
                 </div>
+
+                <!-- Collapsible Video Panel -->
+                <div t-if="state.isVideoPanelVisible"
+                     class="position-absolute bottom-0 end-0 bg-dark shadow-lg d-flex flex-column transition-all"
+                     style="width: 320px; height: 240px; z-index: 20; border-radius: 12px 0 0 0; overflow: hidden;">
+                    <div class="position-absolute top-0 end-0 m-2" style="z-index: 4;">
+                        <button class="btn btn-dark rounded-circle shadow-sm d-flex align-items-center justify-content-center"
+                                t-on-click="() => this.toggleVideoPanel()"
+                                style="width: 32px; height: 32px;">
+                            <i class="fa fa-times text-white" style="font-size: 0.75rem;"/>
+                        </button>
+                    </div>
+                    <div class="flex-grow-1 position-relative bg-secondary">
+                        <video t-ref="videoRef"
+                               autoplay="1"
+                               playsinline="1"
+                               muted="1"
+                               t-att-class="state.isCameraOn ? 'w-100 h-100 position-absolute top-0 start-0 d-block' : 'd-none'"
+                               style="object-fit: cover; z-index: 1; transform: scaleX(-1);"/>
+                        <div t-if="!state.isCameraOn" class="h-100 d-flex flex-column align-items-center justify-content-center">
+                            <i class="fa fa-user text-white mb-2" style="font-size: 2rem; opacity: 0.5;"/>
+                            <span class="text-white small" style="opacity: 0.75;">Camera off</span>
+                        </div>
+                    </div>
+                    <div class="px-3 py-2 bg-dark d-flex align-items-center justify-content-between">
+                        <span class="text-white small fw-medium">
+                            <i class="fa fa-user me-1"/> <t t-esc="state.userName"/>
+                        </span>
+                        <button class="btn btn-dark rounded-circle d-flex align-items-center justify-content-center"
+                                t-on-click="() => this.toggleCamera()"
+                                style="width: 28px; height: 28px;">
+                            <i t-attf-class="fa #{state.isCameraOn ? 'fa-video-camera text-success' : 'fa-video-camera text-danger'}"/>
+                        </button>
+                    </div>
+                </div>
+
             </div>
         </div>
     </t>
