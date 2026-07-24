@@ -1,3 +1,4 @@
+import logging
 import os
 
 try:
@@ -20,6 +21,8 @@ try:
     from ..services.llm_service import generate_response
 except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
     from services.llm_service import generate_response
+
+_logger = logging.getLogger(__name__)
 
 
 # ==========================================
@@ -749,72 +752,48 @@ def generate_scenario(state: OnboardingState) -> dict:
     return {"scenario": scenario_text, "roleplay_persona": persona_name}
 
 
+def _get_roleplay_state(state: OnboardingState) -> str:
+    """Derive the explicit roleplay state from persisted fields."""
+    module = state.get("sales_module", "")
+    part = state.get("sales_part", 0)
+    roleplay_mode = state.get("roleplay_mode", False)
+
+    if not roleplay_mode or module != "4.1":
+        return "idle"
+    if part == 0:
+        return "briefing"
+    if part == 1:
+        return "waiting_ready"
+    if part == 2:
+        return "active"
+    return "idle"
+
+
 def roleplay_agent(state: OnboardingState):
     """Phase 4: The Live Roleplay Simulator & Debrief Engine"""
     user_msg = state["messages"][-1].content.lower()
+    roleplay_state = _get_roleplay_state(state)
     track = state.get("department_track", "sales_odoo")
-    part = state.get("sales_part", 0)
 
-    if part not in (0, 1, 2):
-        part = 0
+    _logger.info("roleplay transition: state=%s user_msg=%s", roleplay_state, user_msg[:50])
 
-    # HARDCODED: /sim restarts roleplay from briefing
-    if "/sim" in user_msg:
-        part = 0
+    scenario = state.get("scenario", "")
+    roleplay_persona = state.get("roleplay_persona", "Prospect")
 
-    # --- SCENARIO GENERATOR ---
-    if part == 0:
-        generated = generate_scenario(state)
-        scenario = generated["scenario"]
-        roleplay_persona = generated["roleplay_persona"]
-    else:
-        scenario = state.get("scenario", "")
-        roleplay_persona = state.get("roleplay_persona", "Prospect")
-
-    # ==========================================
-    # STATE 0: THE BRIEFING
-    # ==========================================
-    if part == 0:
-        briefing = f"""**PHASE 4: LIVE SIMULATION**
-Welcome to your final test. We are going to simulate a live sales call. There is no pass or fail here?just practice and improvement.
-
-**Your Target Prospect:**
-- **Name:** {roleplay_persona}
-- **Context:** {scenario}
-
-**Instructions:**
-1. I will play the role of {roleplay_persona}. I might give you objections based on their unique situation.
-2. Handle the objections, try to use BANT, and push for a follow-up meeting.
-3. When you feel the call is over, simply type **`/endcall`** to hang up and get your feedback.
-
-*(Type 'ready' to dial the number).*"""
-        return {"messages": [AIMessage(content=briefing)], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
-
-    # ==========================================
-    # STATE 1: START THE CALL
-    # ==========================================
-    if part == 1 and "ready" in user_msg:
-        start_msg = f"*(Ring ring...)*\n\nHello, this is {roleplay_persona}. I'm stepping into a meeting soon, how can I help you?"
-        return {"messages": [AIMessage(content=start_msg)], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
-
-    # ==========================================
-    # STATE 2: THE ACTIVE CALL & DEBRIEF
-    # ==========================================
-    if part == 2:
-        # Check if the user wants to hang up and get feedback
-        if "/endcall" in user_msg:
-            # Smart Boundary Filter: Extract ONLY the transcript of the call
+    # /endcall always ends the simulation from any non-idle state
+    if "/endcall" in user_msg and roleplay_state != "idle":
+        _logger.info("roleplay transition: %s -> completed (/endcall)", roleplay_state)
+        if roleplay_state == "active":
             transcript = []
             for msg in reversed(state["messages"]):
                 role_label = "Prospect" if (
-                            getattr(msg, 'role', '') in ['ai', 'bot'] or isinstance(msg, AIMessage)) else "Sales Rep"
+                    getattr(msg, 'role', '') in ['ai', 'bot'] or isinstance(msg, AIMessage)) else "Sales Rep"
                 transcript.append(f"{role_label}: {msg.content}")
                 if "Ring ring..." in msg.content:
                     break
             transcript.reverse()
             call_history = "\n".join(transcript)
 
-            # Generate Manager Feedback
             system_prompt = SystemMessage(content=f"""
             You are the Senior CSL Sales Manager. The user just finished a roleplay simulation.
 
@@ -833,36 +812,113 @@ Welcome to your final test. We are going to simulate a live sales call. There is
             history = trim_history(state.get("messages", []))
             feedback = generate_response([system_prompt] + history)
 
-            # Move them to "graduated" status
+            _logger.info("roleplay transition: active -> completed (feedback generated)")
             return {"messages": [feedback], "current_step": "end", "sales_module": "graduated", "sales_part": 0, "roleplay_mode": False}
-
         else:
-            # Keep the Roleplay going using the creative LLM
-            context = get_sales_context("Simulations Cold Call Objections", track, doc_type="simulation")
-            system_prompt = SystemMessage(content=f"""
-            You are {roleplay_persona}. You are currently on a cold call with a CSL sales rep.
+            _logger.info("roleplay transition: %s -> idle (silent cancel)", roleplay_state)
+            return {"messages": [AIMessage(content="Simulation cancelled. Type `/sim` whenever you're ready to practice again.")], "current_step": "end", "sales_module": "graduated", "sales_part": 0, "roleplay_mode": False}
 
-            YOUR CONTEXT:
-            {scenario}
+    if roleplay_state == "briefing":
+        if "/sim" in user_msg:
+            _logger.info("roleplay transition: briefing -> briefing (restart)")
+            generated = generate_scenario(state)
+            scenario = generated["scenario"]
+            roleplay_persona = generated["roleplay_persona"]
+            briefing = f"""**PHASE 4: LIVE SIMULATION**
+Welcome to your final test. We are going to simulate a live sales call. There is no pass or fail here?just practice and improvement.
 
-            TRAINING CONTEXT: {context}
+**Your Target Prospect:**
+- **Name:** {roleplay_persona}
+- **Context:** {scenario}
 
-            RULES:
-             1. Act like a real, slightly guarded prospect. Keep your answers brief and conversational (1-3 sentences max).
-             2. Push back. Give objections regarding time, budget, or current software.
-             3. DO NOT break character. DO NOT offer advice. You are the prospect.
-            """)
+**Instructions:**
+1. I will play the role of {roleplay_persona}. I might give you objections based on their unique situation.
+2. Handle the objections, try to use BANT, and push for a follow-up meeting.
+3. When you feel the call is over, simply type **`/endcall`** to hang up and get your feedback.
 
-            # Use the new sliding window for consistent history across nodes
-            history = trim_history(state.get("messages", []), limit=10)
-            response = generate_response([system_prompt] + history, temperature=0.7)
+*(Type 'ready' to dial the number).*"""
+            return {"messages": [AIMessage(content=briefing)], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
+        if "ready" in user_msg:
+            _logger.info("roleplay transition: briefing -> waiting_ready")
+            start_msg = f"*(Ring ring...)*\n\nHello, this is {roleplay_persona}. I'm stepping into a meeting soon, how can I help you?"
+            return {"messages": [AIMessage(content=start_msg)], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
+        _logger.info("roleplay transition: briefing -> briefing (no-op)")
+        return {"messages": [AIMessage(content="Type `ready` when you want to start the call, or `/sim` to restart with a new scenario.")], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
 
-            return {"messages": [response], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
+    if roleplay_state == "waiting_ready":
+        if "ready" in user_msg:
+            _logger.info("roleplay transition: waiting_ready -> active")
+            start_msg = f"*(Ring ring...)*\n\nHello, this is {roleplay_persona}. I'm stepping into a meeting soon, how can I help you?"
+            return {"messages": [AIMessage(content=start_msg)], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
+        _logger.info("roleplay transition: waiting_ready -> waiting_ready (reminder)")
+        return {"messages": [AIMessage(content="The prospect is waiting. Type `ready` to begin the call, or `/endcall` to cancel.")], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
 
-    # Fallback
-    return {"messages": [AIMessage(
-        content="I'm sorry, the simulation got confused. Type `/endcall` to force finish, or type `/pass` to skip.")],
-        "current_step": "end", "sales_module": "4.1", "sales_part": 0, "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
+    if roleplay_state == "active":
+        context = get_sales_context("Simulations Cold Call Objections", track, doc_type="simulation")
+        system_prompt = SystemMessage(content=f"""
+        You are {roleplay_persona}. You are currently on a cold call with a CSL sales rep.
+
+        YOUR CONTEXT:
+        {scenario}
+
+        TRAINING CONTEXT: {context}
+
+        RULES:
+         1. Act like a real, slightly guarded prospect. Keep your answers brief and conversational (1-3 sentences max).
+         2. Push back. Give objections regarding time, budget, or current software.
+         3. DO NOT break character. DO NOT offer advice. You are the prospect.
+        """)
+        history = trim_history(state.get("messages", []), limit=10)
+        response = generate_response([system_prompt] + history, temperature=0.7)
+        _logger.info("roleplay transition: active -> active (prospect response)")
+        return {"messages": [response], "current_step": "end", "sales_part": 2, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
+
+    if roleplay_state == "completed":
+        if "/sim" in user_msg:
+            _logger.info("roleplay transition: completed -> briefing")
+            generated = generate_scenario(state)
+            scenario = generated["scenario"]
+            roleplay_persona = generated["roleplay_persona"]
+            briefing = f"""**PHASE 4: LIVE SIMULATION**
+Welcome to your final test. We are going to simulate a live sales call. There is no pass or fail here?just practice and improvement.
+
+**Your Target Prospect:**
+- **Name:** {roleplay_persona}
+- **Context:** {scenario}
+
+**Instructions:**
+1. I will play the role of {roleplay_persona}. I might give you objections based on their unique situation.
+2. Handle the objections, try to use BANT, and push for a follow-up meeting.
+3. When you feel the call is over, simply type **`/endcall`** to hang up and get your feedback.
+
+*(Type 'ready' to dial the number).*"""
+            return {"messages": [AIMessage(content=briefing)], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
+        _logger.info("roleplay transition: completed -> completed (no-op)")
+        return {"messages": [AIMessage(content="You have already completed the simulation. Type `/sim` to start a new one.")], "current_step": "end", "sales_module": "graduated", "sales_part": 0, "roleplay_mode": False}
+
+    # idle or unknown
+    if "/sim" in user_msg:
+        _logger.info("roleplay transition: idle -> briefing")
+        generated = generate_scenario(state)
+        scenario = generated["scenario"]
+        roleplay_persona = generated["roleplay_persona"]
+        briefing = f"""**PHASE 4: LIVE SIMULATION**
+Welcome to your final test. We are going to simulate a live sales call. There is no pass or fail here?just practice and improvement.
+
+**Your Target Prospect:**
+- **Name:** {roleplay_persona}
+- **Context:** {scenario}
+
+**Instructions:**
+1. I will play the role of {roleplay_persona}. I might give you objections based on their unique situation.
+2. Handle the objections, try to use BANT, and push for a follow-up meeting.
+3. When you feel the call is over, simply type **`/endcall`** to hang up and get your feedback.
+
+*(Type 'ready' to dial the number).*"""
+        return {"messages": [AIMessage(content=briefing)], "current_step": "end", "sales_part": 1, "sales_module": "4.1", "roleplay_mode": True, "scenario": scenario, "roleplay_persona": roleplay_persona}
+
+    _logger.info("roleplay transition: idle -> idle (no-op)")
+    return {"messages": [AIMessage(content="Type `/sim` to start a sales simulation when you're ready.")], "current_step": "end", "sales_module": state.get("sales_module", "4.1"), "sales_part": state.get("sales_part", 0), "roleplay_mode": False}
 
 
 # ==========================================
@@ -877,21 +933,24 @@ class IntentRouter(BaseModel):
 def route_intent_node(state: OnboardingState):
     """The first node in the graph. Classifies intent WITH robust context."""
     messages = state.get("messages", [])
-    
-    # HARDCODED: /sim always starts roleplay, regardless of DB state or LLM
+    roleplay_state = _get_roleplay_state(state)
+
+    # /sim only starts roleplay when no active simulation exists
     user_msg = ""
     for msg in reversed(messages):
         if getattr(msg, 'type', '') == 'human':
             user_msg = msg.content.lower()
             break
-    if "/sim" in user_msg:
+    if "/sim" in user_msg and roleplay_state in ("idle", "completed"):
+        _logger.info("router: /sim detected in %s -> start_roleplay", roleplay_state)
         return {"intent": "start_roleplay", "roleplay_mode": True}
-    
-    # ROLEPLAY MODE SHORTCUT: If we're in roleplay, bypass LLM classification
-    if state.get("roleplay_mode", False):
+
+    # Roleplay mode shortcut only applies inside active simulation states
+    if roleplay_state in ("briefing", "waiting_ready", "active"):
+        _logger.info("router: roleplay_state=%s -> start_roleplay", roleplay_state)
         return {"intent": "start_roleplay", "roleplay_mode": True}
-    
-    # Safely extract the exact last AI message and last Human message
+
+    # Normal LLM classification
     ai_msg = ""
     user_msg = ""
     for msg in reversed(messages):
@@ -901,32 +960,31 @@ def route_intent_node(state: OnboardingState):
             ai_msg = msg.content
         if ai_msg and user_msg:
             break
-            
+
     if ai_msg and user_msg:
         context_text = f"AI asked: '{ai_msg}'\nUser replied: '{user_msg}'"
     else:
         context_text = f"User said: '{user_msg or (messages[-1].content if messages else '')}'"
-    
+
     system_prompt = """
     You are a highly precise intent classification router for an AI Onboarding Mentor.
     Look at what the AI just asked, and how the user replied.
-    
+
     Determine the user's intent exactly:
     - "continue_module": The user wants to move forward, proceed, says they are ready, or confirms understanding. CRITICAL RULE: Any positive response (yes, yeah, excited, sure, okay, let's go) MUST be classified as continue_module. Even if they mention a topic by name, if the core meaning is to PROCEED or AGREE, choose continue_module.
     - "ask_question": The user is explicitly asking a GENUINE, NEW question that requires an answer BEFORE moving on. CRITICAL RULE: Do NOT choose this unless there is a clear, specific question being asked.
     - "skip_quiz": The user explicitly refuses to take a mandatory assessment.
     - "start_roleplay": The user wants to practice a mock call.
-    
+
     Output ONLY the exact intent string.
     """
-    
+
     result = generate_response([
         SystemMessage(content=system_prompt),
         HumanMessage(content=context_text)
     ], output_schema=IntentRouter)
-    
-    print(f"🚀 ROUTER DECISION: {result.intent}")
-    
+
+    _logger.info("router decision: intent=%s roleplay_state=%s", result.intent, roleplay_state)
     return {"intent": result.intent, "roleplay_mode": state.get("roleplay_mode", False)}
 
 def route_based_on_intent(state: OnboardingState) -> str:
@@ -935,10 +993,11 @@ def route_based_on_intent(state: OnboardingState) -> str:
     current_step = state.get("current_step", "greet")
     department = state.get("department_track", "unassigned")
     module = state.get("sales_module", "1.1")
-    
+
     if intent == "ask_question":
+        _logger.info("router edge: ask_question -> qa_node")
         return "qa_node"
-    
+
     elif intent == "skip_quiz":
         if current_step == "end":
             messages = state.get("messages", [])
@@ -950,10 +1009,13 @@ def route_based_on_intent(state: OnboardingState) -> str:
                         break
             if "are you ready to take your 5-question mcq test" in last_ai_msg or \
                "reply with your 5 answers" in last_ai_msg:
+                _logger.info("router edge: skip_quiz -> sales_quiz_node")
                 return "sales_quiz_node"
+        _logger.info("router edge: skip_quiz -> greet_node")
         return "greet_node"
-        
+
     elif intent == "start_roleplay":
+        _logger.info("router edge: start_roleplay -> roleplay_node")
         return "roleplay_node"
     else: # continue_module
         if current_step == "end":
@@ -961,10 +1023,12 @@ def route_based_on_intent(state: OnboardingState) -> str:
             dept = state.get("department_track", "unassigned").lower()
             if "sales" in dept:
                 if module == "graduated":
+                    _logger.info("router edge: continue_module -> assistant_node")
                     return "assistant_node"
-                if module == "4.1": 
+                if module == "4.1":
+                    _logger.info("router edge: continue_module -> roleplay_node")
                     return "roleplay_node"
-                
+
                 # Check history to see if they were taking a quiz
                 last_ai_msg = ""
                 messages = state.get("messages", [])
@@ -973,14 +1037,20 @@ def route_based_on_intent(state: OnboardingState) -> str:
                         if getattr(msg, 'role', '') in ['ai', 'bot'] or isinstance(msg, AIMessage):
                             last_ai_msg = msg.content.lower()
                             break
-                if "are you ready to take your 5-question mcq test" in last_ai_msg: return "sales_quiz_node"
-                if "reply with your 5 answers" in last_ai_msg: return "sales_quiz_node"
-                
+                if "are you ready to take your 5-question mcq test" in last_ai_msg: 
+                    _logger.info("router edge: continue_module -> sales_quiz_node")
+                    return "sales_quiz_node"
+                if "reply with your 5 answers" in last_ai_msg: 
+                    _logger.info("router edge: continue_module -> sales_quiz_node")
+                    return "sales_quiz_node"
+
+                _logger.info("router edge: continue_module -> sales_teacher_node")
                 return "sales_teacher_node"
             else:
                 # If not Sales (IT, HR, etc.), route to general assistant/Q&A
+                _logger.info("router edge: continue_module -> assistant_node")
                 return "assistant_node"
-            
+
         # Hardcoded Strict Onboarding Progression
         next_step_map = {
             "greet": "company_node",
@@ -989,7 +1059,9 @@ def route_based_on_intent(state: OnboardingState) -> str:
             "portal": "tasks_node",
             "tasks": "end_node"
         }
-        return next_step_map.get(current_step, "greet_node")
+        target = next_step_map.get(current_step, "greet_node")
+        _logger.info("router edge: continue_module -> %s", target)
+        return target
 
 
 # ==========================================
