@@ -230,7 +230,6 @@ export class AIChatView extends Component {
             if (aidenSpeaking) {
                 if (this.state.agentState !== 'idle') this.state.agentState = 'speaking';
                 this._hideTypingIndicator();
-            this._autoResizeInput();
             } else if (this.state.agentState === 'speaking') {
                 this.speakTimeout = setTimeout(() => {
                     if (this.state.agentState === 'speaking') {
@@ -253,7 +252,6 @@ export class AIChatView extends Component {
                 }
                 else if (data.role === 'system' && data.status === 'done') {
                     this._hideTypingIndicator();
-            this._autoResizeInput();
                     // Only resume mic if user is in voice mode
                     if (this.state.agentState === 'thinking') {
                         this.state.agentState = this.lastInputMethod === 'voice' ? 'listening' : 'idle';
@@ -264,7 +262,6 @@ export class AIChatView extends Component {
                 }
                 else if (data.role === 'ai') {
                     this._hideTypingIndicator();
-            this._autoResizeInput();
                     this.state.messages.push({ id: Date.now() + Math.random(), role: 'ai', content: this._normalizeAssistantReply(data.text) });
                     this._scrollToBottom();
                     this._focusInput();
