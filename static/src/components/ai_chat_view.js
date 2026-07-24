@@ -118,19 +118,10 @@ export class AIChatView extends Component {
     }
 
     _showTypingIndicator() {
-        if (!this.state.messages.find(m => m.id === 'typing-indicator')) {
-            this.state.messages.push({
-                id: 'typing-indicator',
-                role: 'ai',
-                content: '',
-            });
-            this._scrollToBottom();
-        }
         this.state.isTyping = true;
     }
 
     _hideTypingIndicator() {
-        this.state.messages = this.state.messages.filter(m => m.id !== 'typing-indicator');
         this.state.isTyping = false;
     }
 
