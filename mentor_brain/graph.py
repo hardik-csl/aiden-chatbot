@@ -758,10 +758,8 @@ def _get_roleplay_state(state: OnboardingState) -> str:
     part = state.get("sales_part", 0)
     roleplay_mode = state.get("roleplay_mode", False)
 
-    if not roleplay_mode or module != "4.1":
+    if not roleplay_mode or module != "4.1" or part == 0:
         return "idle"
-    if part == 0:
-        return "briefing"
     if part == 1:
         return "waiting_ready"
     if part == 2:

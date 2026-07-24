@@ -433,7 +433,7 @@ class AIChatSession(models.Model):
                 "sales_module": learning_journey.current_module or "1.1",
                 "sales_part": learning_journey.current_part or 0,
                 "learning_journey_id": learning_journey.id,
-                "roleplay_mode": learning_journey.current_module == "4.1",
+                "roleplay_mode": learning_journey.current_module == "4.1" and bool(learning_journey.current_part),
                 "scenario": learning_journey.roleplay_scenario or "",
                 "roleplay_persona": learning_journey.roleplay_persona or "Prospect"
             }
