@@ -45,12 +45,10 @@ export class AIChatView extends Component {
         });
 
         onMounted(async () => {
-            console.log("[CAMERA] onMounted, isCameraOn:", this.state.isCameraOn, "videoPanelVisible:", this.state.isVideoPanelVisible);
             this._focusInput();
         });
 
         onWillUnmount(() => {
-            console.log("[CAMERA] onWillUnmount");
             this.stopCamera();
         });
     }
@@ -61,63 +59,46 @@ export class AIChatView extends Component {
             return;
         }
         try {
-            console.log("[CAMERA] toggleCamera start, isCameraOn:", this.state.isCameraOn);
             const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            console.log("[CAMERA] getUserMedia success, stream:", stream);
             if (!this.videoRef.el) {
-                console.error("[CAMERA] videoRef.el is null — element not bound");
+                console.error("Camera access denied:", error);
+                this.notification.add("Could not access camera. Please check permissions.", { type: "danger" });
                 return;
             }
-            console.log("[CAMERA] videoRef.el found:", this.videoRef.el);
             this.videoRef.el.srcObject = stream;
             this.videoRef.el.onloadedmetadata = () => {
-                console.log("[CAMERA] metadata loaded, dimensions:", this.videoRef.el.videoWidth, "x", this.videoRef.el.videoHeight);
                 const playPromise = this.videoRef.el.play();
                 if (playPromise) {
-                    playPromise.then(() => {
-                        console.log("[CAMERA] video.play() success");
-                    }).catch((err) => {
-                        console.error("[CAMERA] video.play() failed:", err);
-                    });
+                    playPromise.catch(() => {});
                 }
             };
             this.state.isCameraOn = true;
-            console.log("[CAMERA] isCameraOn set to true");
             const playPromise = this.videoRef.el.play();
             if (playPromise) {
-                playPromise.then(() => {
-                    console.log("[CAMERA] immediate video.play() success");
-                }).catch((err) => {
-                    console.log("[CAMERA] immediate video.play() deferred, waiting for metadata");
-                });
+                playPromise.catch(() => {});
             }
         } catch (error) {
-            console.error("[CAMERA] error:", error);
+            console.error("Camera access denied:", error);
             this.notification.add("Could not access camera. Please check permissions.", { type: "danger" });
         }
     }
 
     stopCamera() {
-        console.log("[CAMERA] stopCamera start, isCameraOn:", this.state.isCameraOn);
         if (this.videoRef.el && this.videoRef.el.srcObject) {
             const tracks = this.videoRef.el.srcObject.getTracks();
-            console.log("[CAMERA] stopping tracks:", tracks.length);
             tracks.forEach(track => track.stop());
             this.videoRef.el.srcObject = null;
         }
         this.state.isCameraOn = false;
-        console.log("[CAMERA] stopCamera end, isCameraOn:", this.state.isCameraOn);
     }
 
     toggleSidebar() { this.state.isSidebarOpen = !this.state.isSidebarOpen; }
 
     toggleVideoPanel() {
-        console.log("[CAMERA] toggleVideoPanel, current visible:", this.state.isVideoPanelVisible);
         this.state.isVideoPanelVisible = !this.state.isVideoPanelVisible;
         if (!this.state.isVideoPanelVisible) {
             this.stopCamera();
         }
-        console.log("[CAMERA] toggleVideoPanel end, new visible:", this.state.isVideoPanelVisible);
     }
 
     renderMarkdown(text) {
