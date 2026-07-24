@@ -231,6 +231,11 @@ textarea.form-control:focus {
     outline: none !important;
 }
 
+.o_chat_app .rounded-pill:focus-within {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px rgba(113, 75, 103, 0.1) !important;
+}
+
 /* ==========================================
    STATUS BADGES
    ========================================== */

@@ -120,10 +120,11 @@
 
                 <!-- Input Bar -->
                 <div class="p-3 bg-white border-top flex-shrink-0">
-                    <div class="mx-auto position-relative bg-white border rounded-pill shadow-sm d-flex align-items-center p-1" style="max-width: 900px;">
-                        <button class="btn btn-light rounded-circle text-muted d-flex justify-content-center align-items-center ms-1"
-                                style="width: 38px; height: 38px;"
-                                title="Attach file">
+                    <div class="mx-auto position-relative bg-white border rounded-pill shadow-sm d-flex align-items-center" style="max-width: 900px; transition: border-color var(--transition), box-shadow var(--transition);">
+                        <button class="btn btn-light rounded-circle text-muted d-flex justify-content-center align-items-center ms-2"
+                                style="width: 36px; height: 36px; border: none;"
+                                title="Attach file"
+                                t-on-click="() => this.notification.add('File attachments coming soon.', {type: 'info'})">
                             <i class="fa fa-paperclip" style="font-size: 0.9rem;"/>
                         </button>
 
@@ -133,23 +134,18 @@
                                   class="form-control border-0 shadow-none bg-transparent flex-grow-1"
                                   rows="1"
                                   placeholder="Message Aiden..."
-                                  style="padding: 0.5rem 0.75rem; font-size: 0.95rem; resize: none; max-height: 120px;"
-                                  t-on-keydown="(e) => e.key === 'Enter' &amp;&amp; !e.shiftKey &amp;&amp; !this.state.isSending &amp;&amp; (e.preventDefault() || this.sendMessage())"/>
+                                  style="padding: 0.6rem 0.5rem; font-size: 0.95rem; resize: none; max-height: 120px;"
+                                  t-on-keydown="(e) => e.key === 'Enter' &amp;&amp; !e.shiftKey &amp;&amp; !this.state.isSending &amp;&amp; (e.preventDefault() || this.sendMessage())"
+                                  t-on-input="() => this._autoResizeInput()"/>
 
-                        <div class="d-flex align-items-center gap-1 me-1">
+                        <div class="d-flex align-items-center gap-1 me-2">
                             <button t-attf-class="btn rounded-circle shadow-sm d-flex align-items-center justify-content-center text-white #{state.agentState === 'listening' ? 'bg-danger animate-pulse' : (state.agentState === 'thinking' ? 'bg-warning' : (state.agentState === 'speaking' ? 'bg-success' : 'bg-primary'))}"
-                                    style="width: 40px; height: 40px; transition: all 0.2s ease;"
+                                    style="width: 38px; height: 38px; transition: all var(--transition); border: none;"
                                     t-on-click="() => this.handleMainButtonClick()">
                                 <t t-if="state.agentState === 'idle'"><i class="fa fa-lg fa-microphone"/></t>
                                 <t t-if="state.agentState === 'listening'"><i class="fa fa-lg fa-stop"/></t>
                                 <t t-if="state.agentState === 'thinking'"><i class="fa fa-lg fa-spinner fa-spin"/></t>
                                 <t t-if="state.agentState === 'speaking'"><i class="fa fa-lg fa-stop"/></t>
-                            </button>
-                            <button class="btn btn-primary rounded-circle text-white d-flex justify-content-center align-items-center"
-                                    style="width: 40px; height: 40px;"
-                                    t-on-click="() => this.sendMessage()"
-                                    t-att-disabled="state.isSending">
-                                <i class="fa fa-paper-plane" style="font-size: 0.85rem;"/>
                             </button>
                         </div>
                     </div>
