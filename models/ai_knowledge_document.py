@@ -12,6 +12,51 @@ from odoo.exceptions import UserError
 from ..knowledge_upload import build_document_metadata, validate_upload_file
 
 _WARNING_RE = re.compile(r"^(.*Warning:.*)$", re.MULTILINE)
+_REQUIRED_IMPORTS = ("langchain_core", "pypdf", "sentence_transformers")
+
+
+def _python_can_ingest(python: str) -> bool:
+    check_script = ";".join(
+        f"import {module}" for module in _REQUIRED_IMPORTS
+    )
+    try:
+        completed = subprocess.run(
+            [python, "-c", check_script],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        return completed.returncode == 0
+    except Exception:
+        return False
+
+
+def _find_suitable_python() -> str:
+    if _python_can_ingest(sys.executable):
+        return sys.executable
+
+    candidates = []
+    venv_root = os.environ.get("VIRTUAL_ENV")
+    if venv_root:
+        venv_candidate = Path(venv_root) / "bin" / "python"
+        if venv_candidate.exists():
+            candidates.append(str(venv_candidate))
+
+    project_dir = Path(__file__).resolve().parent.parent
+    for rel in [".venv", "venv"]:
+        local_candidate = project_dir / rel / "bin" / "python"
+        if local_candidate.exists():
+            candidates.append(str(local_candidate))
+
+    path_candidates = ["python3", "python"]
+    candidates.extend(path_candidates)
+
+    for candidate in candidates:
+        if _python_can_ingest(candidate):
+            return candidate
+
+    return sys.executable
 
 
 class AIKnowledgeDocument(models.Model):
@@ -53,6 +98,7 @@ class AIKnowledgeDocument(models.Model):
             target_path = knowledge_dir / target_name
             counter += 1
 
+        self.file_name = target_name
         target_path.write_bytes(base64.b64decode(payload))
         return str(target_path)
 
@@ -62,9 +108,10 @@ class AIKnowledgeDocument(models.Model):
         if not script_path.exists():
             raise UserError(_('Ingestion script not found.'))
 
+        python = _find_suitable_python()
         try:
             completed = subprocess.run(
-                [sys.executable, str(script_path)],
+                [python, str(script_path)],
                 capture_output=True,
                 text=True,
                 cwd=str(module_dir),

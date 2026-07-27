@@ -13,6 +13,7 @@ from odoo.http import request
 _WARNING_RE = re.compile(r"^(.*Warning:.*)$", re.MULTILINE)
 _KB_FOLDER = Path(__file__).resolve().parent.parent / "mentor_brain" / "knowledge_base"
 _INGEST_SCRIPT = Path(__file__).resolve().parent.parent / "mentor_brain" / "ingest.py"
+_REQUIRED_IMPORTS = ("langchain_core", "pypdf", "sentence_transformers")
 
 
 def _clean_ingest_details(details):
@@ -24,6 +25,23 @@ def _clean_ingest_details(details):
     return details
 
 
+def _python_can_ingest(python: str) -> bool:
+    check_script = ";".join(
+        f"import {module}" for module in _REQUIRED_IMPORTS
+    )
+    try:
+        completed = subprocess.run(
+            [python, "-c", check_script],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        return completed.returncode == 0
+    except Exception:
+        return False
+
+
 def _resolve_relative_path(file_name: str) -> str | None:
     for root, _dirs, files in os.walk(_KB_FOLDER):
         if file_name in files:
@@ -32,12 +50,40 @@ def _resolve_relative_path(file_name: str) -> str | None:
     return None
 
 
+def _find_suitable_python() -> str:
+    if _python_can_ingest(sys.executable):
+        return sys.executable
+
+    candidates = []
+    venv_root = os.environ.get("VIRTUAL_ENV")
+    if venv_root:
+        venv_candidate = Path(venv_root) / "bin" / "python"
+        if venv_candidate.exists():
+            candidates.append(str(venv_candidate))
+
+    project_dir = Path(__file__).resolve().parent.parent
+    for rel in [".venv", "venv"]:
+        local_candidate = project_dir / rel / "bin" / "python"
+        if local_candidate.exists():
+            candidates.append(str(local_candidate))
+
+    path_candidates = ["python3", "python"]
+    candidates.extend(path_candidates)
+
+    for candidate in candidates:
+        if _python_can_ingest(candidate):
+            return candidate
+
+    return sys.executable
+
+
 def _trigger_ingestion():
     if not _INGEST_SCRIPT.exists():
         raise UserError(_("Ingestion script not found."))
+    python = _find_suitable_python()
     try:
         completed = subprocess.run(
-            [sys.executable, str(_INGEST_SCRIPT)],
+            [python, str(_INGEST_SCRIPT)],
             capture_output=True,
             text=True,
             cwd=str(_INGEST_SCRIPT.parent.parent),
@@ -120,6 +166,7 @@ class KnowledgeManagementController(http.Controller):
                     while target_path.exists():
                         target_path = _KB_FOLDER / f"{stem}-{counter}{suffix}"
                         counter += 1
+                    document.file_name = target_path.name
                 target_path.write_bytes(file_bytes)
 
                 details = _trigger_ingestion()
@@ -128,7 +175,7 @@ class KnowledgeManagementController(http.Controller):
                     "ingestion_error": False,
                     "ingested": True,
                 })
-                results.append({"id": document.id, "name": file_name, "status": "done"})
+                results.append({"id": document.id, "name": document.file_name, "status": "done"})
             except Exception as exc:
                 if "document" in locals():
                     document.sudo().write({
