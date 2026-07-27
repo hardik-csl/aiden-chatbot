@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 
 from langchain_core.documents import Document
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from pypdf import PdfReader
 
@@ -12,27 +14,11 @@ except Exception:  # pragma: no cover - optional dependency surface
     docx2txt = None
 
 try:
-    from .embeddings import get_embeddings
     from .vector_store import LocalVectorStore
 except ImportError:  # pragma: no cover - allows direct script execution
-    from embeddings import get_embeddings
     from vector_store import LocalVectorStore
 
-
 logger = logging.getLogger(__name__)
-
-
-def _split_text(text: str, *, chunk_size: int = 1000, chunk_overlap: int = 100):
-    if not text:
-        return []
-
-    step = max(chunk_size - chunk_overlap, 1)
-    chunks = []
-    for start in range(0, len(text), step):
-        chunk = text[start:start + chunk_size].strip()
-        if chunk:
-            chunks.append(chunk)
-    return chunks
 
 
 def _derive_category(relative_path: str) -> str:
@@ -116,24 +102,21 @@ def build_vector_db():
                 file_docs = _extract_documents(file_path, category, relative_path)
                 docs.extend(file_docs)
             except Exception as exc:
-                print(f"❌ Failed to load {file_name}: {exc}")
+                print(f"Failed to load {file_name}: {exc}")
 
     print(f"\nTotal loaded: {len(docs)} document objects.")
 
     print("\n2. Splitting text into chunks...")
-    chunks: list[Document] = []
-    chunk_index = 0
-    for doc in docs:
-        source = doc.metadata.get("source", "unknown")
-        for chunk_text in _split_text(doc.page_content):
-            chunk_metadata = dict(doc.metadata)
-            chunk_metadata["chunk_index"] = chunk_index
-            chunks.append(Document(page_content=chunk_text, metadata=chunk_metadata))
-            chunk_index += 1
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=200,
+        separators=["\n\n", "\n", ". ", " ", ""],
+    )
+    chunks = text_splitter.split_documents(docs)
     print(f"Created {len(chunks)} text chunks.")
 
     print("\n3. Generating embeddings and saving to ChromaDB...")
-    embeddings = get_embeddings()
+    embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
 
     db_path = os.path.join(current_dir, "chroma_db")
     vector_db = LocalVectorStore.from_documents(
@@ -141,7 +124,7 @@ def build_vector_db():
         embedding=embeddings,
         persist_directory=db_path
     )
-    print(f"✅ Knowledge Base built successfully! Database saved in {db_path}")
+    print(f"Knowledge Base built successfully! Database saved in {db_path}")
 
 
 if __name__ == "__main__":

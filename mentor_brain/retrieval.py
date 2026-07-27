@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import re
 from typing import Sequence
 
@@ -14,7 +15,38 @@ logger = logging.getLogger(__name__)
 
 
 def _normalize_text(text: str) -> str:
-    return re.sub(r"\s+", " ", text.strip().lower())
+    return re.sub(r"\s+", " ", text.strip()).lower()
+
+
+def _tokenize(text: str) -> list[str]:
+    normalized = _normalize_text(text)
+    tokens = re.findall(r"[a-z0-9]+", normalized)
+    return tokens
+
+
+def _text_to_vector(text: str, dim: int = 256) -> list[float]:
+    tokens = _tokenize(text)
+    if not tokens:
+        return [0.0] * dim
+    vec = [0.0] * dim
+    for i, token in enumerate(tokens):
+        bucket = hash(token) % dim
+        vec[bucket] += 1.0
+        if i + 1 < len(tokens):
+            bigram = f"{token} {tokens[i + 1]}"
+            bucket = hash(bigram) % dim
+            vec[bucket] += 0.5
+    norm = math.sqrt(sum(v * v for v in vec))
+    if norm:
+        vec = [v / norm for v in vec]
+    return vec
+
+
+def _cosine_similarity(left: Sequence[float], right: Sequence[float]) -> float:
+    if not left or not right or len(left) != len(right):
+        return 0.0
+    dot = sum(a * b for a, b in zip(left, right))
+    return dot  # vectors are already normalized
 
 
 def _deduplicate_documents(
@@ -24,15 +56,34 @@ def _deduplicate_documents(
 ) -> list[Document]:
     final: list[Document] = []
     source_counts: dict[str, int] = {}
-    seen_hashes: set[str] = set()
+    accepted_vectors: list[list[float]] = []
 
     for doc in docs:
         normalized = _normalize_text(doc.page_content)
         content_hash = hash(normalized) & 0xFFFFFFFFFFFFFFFF
 
-        if content_hash in seen_hashes:
+        is_duplicate = False
+        for idx, accepted_doc in enumerate(final):
+            accepted_norm = _normalize_text(accepted_doc.page_content)
+            accepted_hash = hash(accepted_norm) & 0xFFFFFFFFFFFFFFFF
+
+            if content_hash == accepted_hash:
+                is_duplicate = True
+                break
+
+            if threshold < 1.0:
+                similarity = _cosine_similarity(
+                    _text_to_vector(doc.page_content),
+                    accepted_vectors[idx],
+                )
+                if similarity >= threshold:
+                    is_duplicate = True
+                    break
+
+        if is_duplicate:
             continue
-        seen_hashes.add(content_hash)
+
+        accepted_vectors.append(_text_to_vector(doc.page_content))
 
         source = doc.metadata.get("source") or doc.metadata.get("source_file") or "unknown"
         source_counts[source] = source_counts.get(source, 0) + 1
@@ -89,7 +140,6 @@ def get_category_filtered_context(
     category = "general"
     if config.enable_category_filter:
         category = infer_category(query, config)
-        logger.debug("Inferred category for query '%s': %s", query[:50], category)
 
     min_score = config.similarity_threshold
     hr_docs = vector_db.similarity_search(
@@ -103,7 +153,7 @@ def get_category_filtered_context(
         hr_docs = vector_db.similarity_search(
             query,
             k=config.hr_top_k,
-            min_score=min_score,
+            min_score=config.global_fallback_min_score,
         )
 
     track = state.get("department_track", "unassigned")

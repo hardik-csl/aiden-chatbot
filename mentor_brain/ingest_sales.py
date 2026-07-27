@@ -2,10 +2,16 @@ import logging
 import os
 from pathlib import Path
 
-from langchain_community.document_loaders import PyPDFLoader, TextLoader, Docx2txtLoader, CSVLoader
+from langchain_core.documents import Document
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import HuggingFaceEmbeddings
-from langchain_chroma import Chroma
+
+try:
+    from .embeddings import get_embeddings
+    from .vector_store import LocalVectorStore
+except ImportError:  # pragma: no cover - allows direct script execution
+    from embeddings import get_embeddings
+    from vector_store import LocalVectorStore
 
 
 logger = logging.getLogger(__name__)
@@ -42,10 +48,10 @@ def build_sales_vector_db():
     sales_base_path = os.path.join(current_dir, "sales_data")
 
     if not os.path.isdir(sales_base_path):
-        print(f"⚠️ Warning: Folder {sales_base_path} not found. Skipping.")
+        print(f"Warning: Folder {sales_base_path} not found. Skipping.")
         return
 
-    docs = []
+    docs: list[Document] = []
 
     for root, _dirs, files in os.walk(sales_base_path):
         for file_name in files:
@@ -60,7 +66,6 @@ def build_sales_vector_db():
             file_metadata = _infer_metadata_from_path(file_path, sales_base_path)
             file_metadata["source_file"] = file_name
 
-            # Smart Tagging: If a roleplay file says "odoo", tag it for the Odoo track!
             if file_metadata["category"].lower() == "roleplay":
                 if "odoo" in file_name.lower():
                     file_metadata["track"] = "odoo"
@@ -68,46 +73,73 @@ def build_sales_vector_db():
                     file_metadata["track"] = "salesforce"
 
             try:
-                loaded_docs = []
+                loaded_docs: list[Document] = []
                 if extension == '.pdf':
-                    loader = PyPDFLoader(file_path)
-                    loaded_docs = loader.load()
+                    from pypdf import PdfReader
+                    reader = PdfReader(file_path)
+                    for page_number, page in enumerate(reader.pages, start=1):
+                        text = (page.extract_text() or "").strip()
+                        if text:
+                            loaded_docs.append(Document(
+                                page_content=text,
+                                metadata={**file_metadata, "page_number": page_number},
+                            ))
                 elif extension == '.txt':
-                    loader = TextLoader(file_path, encoding='utf-8')
-                    loaded_docs = loader.load()
+                    with open(file_path, "r", encoding="utf-8") as handle:
+                        text = handle.read().strip()
+                    if text:
+                        loaded_docs.append(Document(
+                            page_content=text,
+                            metadata=file_metadata,
+                        ))
                 elif extension == '.docx':
-                    loader = Docx2txtLoader(file_path)
-                    loaded_docs = loader.load()
+                    try:
+                        import docx2txt
+                        text = (docx2txt.process(file_path) or "").strip()
+                        if text:
+                            loaded_docs.append(Document(
+                                page_content=text,
+                                metadata=file_metadata,
+                            ))
+                    except Exception as exc:
+                        print(f"Failed to load DOCX {file_name}: {exc}")
+                        continue
                 elif extension == '.csv':
-                    loader = CSVLoader(file_path, encoding='utf-8')
-                    loaded_docs = loader.load()
-
-                for doc in loaded_docs:
-                    doc.metadata.update(file_metadata)
+                    with open(file_path, "r", encoding="utf-8") as handle:
+                        text = handle.read().strip()
+                    if text:
+                        loaded_docs.append(Document(
+                            page_content=text,
+                            metadata=file_metadata,
+                        ))
 
                 docs.extend(loaded_docs)
-                print(f"✅ Loaded {file_name} -> Tagged as: {file_metadata}")
+                print(f"Loaded {file_name} -> Tagged as: {file_metadata}")
 
             except Exception as e:
-                print(f"❌ Failed to load {file_name}: {e}")
+                print(f"Failed to load {file_name}: {e}")
 
     print(f"\nTotal loaded: {len(docs)} document objects.")
 
     print("\n2. Splitting text into chunks...")
-    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,
+        chunk_overlap=200,
+        separators=["\n\n", "\n", ". ", " ", ""],
+    )
     chunks = text_splitter.split_documents(docs)
     print(f"Created {len(chunks)} text chunks.")
 
     print("\n3. Generating embeddings and saving to Sales ChromaDB...")
-    embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+    embeddings = get_embeddings()
 
     db_path = os.path.join(current_dir, "chroma_db_sales")
-    vector_db = Chroma.from_documents(
+    vector_db = LocalVectorStore.from_documents(
         documents=chunks,
         embedding=embeddings,
         persist_directory=db_path
     )
-    print(f"🚀 Sales Knowledge Base built successfully! Database saved in {db_path}")
+    print(f"Sales Knowledge Base built successfully! Database saved in {db_path}")
 
 
 if __name__ == "__main__":
