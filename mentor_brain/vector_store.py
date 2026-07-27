@@ -75,25 +75,27 @@ class LocalVectorStore:
                     return False
         return True
 
-    def _search(self, query: str, k: int, where: dict | None = None):
+    def _search(self, query: str, k: int, where: dict | None = None, min_score: float = 0.0):
         query_embedding = self.embedding_function.embed_query(query)
         scored = []
         for record in self._records:
             if not self._matches_filter(record.get("metadata", {}), where):
                 continue
             score = _cosine_similarity(query_embedding, record.get("embedding", []))
+            if score < min_score:
+                continue
             scored.append((score, record))
         scored.sort(key=lambda item: item[0], reverse=True)
         return scored[:k]
 
-    def similarity_search(self, query: str, k: int = 4, filter: dict | None = None) -> List[Document]:
+    def similarity_search(self, query: str, k: int = 4, filter: dict | None = None, min_score: float = 0.0) -> List[Document]:
         return [
             Document(page_content=record["content"], metadata=record.get("metadata", {}))
-            for _, record in self._search(query, k, where=filter)
+            for _, record in self._search(query, k, where=filter, min_score=min_score)
         ]
 
-    def similarity_search_with_score(self, query: str, k: int = 4, filter: dict | None = None):
+    def similarity_search_with_score(self, query: str, k: int = 4, filter: dict | None = None, min_score: float = 0.0):
         return [
             (Document(page_content=record["content"], metadata=record.get("metadata", {})), score)
-            for score, record in self._search(query, k, where=filter)
+            for score, record in self._search(query, k, where=filter, min_score=min_score)
         ]

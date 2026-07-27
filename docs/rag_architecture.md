@@ -58,13 +58,14 @@ graph.py: route_intent_node()
     ↓
 get_smart_pool_context() / get_sales_context() / get_rag_context()
     ↓
-Vector Store Similarity Search
-    HR:    LocalVectorStore.similarity_search(query, k=4)
-    Sales: Chroma.similarity_search(query, k=10, filter={...})
+Retrieval Layer (mentor_brain/retrieval.py)
+    ├── Category Inference (mentor_brain/category_inference.py)
+    ├── Similarity Search with min_score threshold
+    ├── Category-aware filtering (optional)
+    ├── Deduplication (content hash + per-source limit)
+    └── Source Citation Formatting
     ↓
-Merge / Sort / Deduplicate
-    ↓
-Context injected into SystemMessage
+Context injected into SystemMessage (with [Source: ...] headers)
     ↓
 LLM generates answer
 ```
@@ -73,9 +74,18 @@ LLM generates answer
 
 | Function | Used By | Databases Queried | Filtering |
 |----------|---------|-------------------|-----------|
-| `get_rag_context(query)` | `policy_agent` | HR only | None |
+| `get_rag_context(query)` | `policy_agent` | HR only | Category-aware (auto-inferred) |
 | `get_sales_context(query, track, doc_type)` | `sales_teacher_agent`, `sales_quiz_agent`, `roleplay_agent` | Sales only | `track`, `type` |
-| `get_smart_pool_context(query, state)` | `qa_agent`, `assistant_agent` | HR + Dept DB | `track` for sales DB |
+| `get_smart_pool_context(query, state)` | `qa_agent`, `assistant_agent` | HR + Dept DB | Category-aware + `track` for sales DB |
+
+### New Internal Functions
+
+| Function | Purpose |
+|----------|---------|
+| `get_category_filtered_context(query, state)` | Main orchestrator: infers category, queries both DBs, deduplicates, formats citations |
+| `get_rag_context_with_sources(query)` | HR-only retrieval with citations |
+| `get_sales_context_with_sources(query, track, doc_type)` | Sales-only retrieval with citations |
+| `infer_category(query)` | Maps user query to knowledge_base subfolder using keyword heuristics + optional LLM fallback |
 
 ---
 
@@ -106,6 +116,60 @@ LLM generates answer
     "chunk_index": 0
 }
 ```
+
+---
+
+## Retrieval Configuration
+
+All retrieval parameters are centralized in `mentor_brain/retrieval_config.py`:
+
+```python
+@dataclass(frozen=True)
+class RetrievalConfig:
+    hr_top_k: int = 4
+    sales_top_k: int = 10
+    smart_pool_top_k: int = 3
+    similarity_threshold: float = 0.25
+    enable_category_filter: bool = True
+    category_inference_model: str = "default"
+    category_confidence_threshold: float = 0.5
+    enable_citations: bool = True
+    dedup_near_threshold: float = 0.92
+    max_chunks_per_source: int = 2
+```
+
+### Parameter Descriptions
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `hr_top_k` | 4 | Max chunks to retrieve from HR DB |
+| `sales_top_k` | 10 | Max chunks to retrieve from Sales DB |
+| `smart_pool_top_k` | 3 | Max chunks to return after merging HR + Sales |
+| `similarity_threshold` | 0.25 | Minimum cosine similarity to include a chunk |
+| `enable_category_filter` | True | Use category inference to filter HR DB |
+| `category_inference_model` | "default" | "default" = keyword heuristics only; set to "llm" to enable LLM-based classification |
+| `category_confidence_threshold` | 0.5 | Minimum confidence for category filter (LLM mode only) |
+| `enable_citations` | True | Format chunks with `[Source: ...]` headers |
+| `dedup_near_threshold` | 0.92 | Normalized content similarity for near-duplicate detection |
+| `max_chunks_per_source` | 2 | Limit chunks from a single source file to prevent dominance |
+
+---
+
+## Source Citations
+
+Every retrieved chunk is formatted with metadata headers before being injected into the LLM context:
+
+```
+[Source: leave_policy.pdf | category=hr | page=2]
+<chunk text>
+
+---
+
+[Source: Code_of_Conduct.pdf | category=hr | page=5]
+<chunk text>
+```
+
+This gives the LLM full traceability and enables future UI-level citation display.
 
 ---
 
@@ -147,6 +211,18 @@ mentor_brain/
 
 ---
 
+## Category Inference
+
+The `infer_category()` function maps a user query to the most relevant `knowledge_base/` subfolder:
+
+1. **Keyword heuristic** (default): Matches query against synonym dictionaries per category
+2. **LLM fallback** (optional): If `category_inference_model != "default"`, uses the LLM to classify
+3. **Fallback**: Returns `"general"` if no match is found
+
+Supported categories: `company`, `hr`, `onboarding`, `sales`, `technical`, `general`
+
+---
+
 ## Dependency Handling
 
 - `docx2txt` is optional in `ingest.py`. If missing, DOCX files are skipped with a warning.
@@ -157,9 +233,19 @@ mentor_brain/
 
 ## Extending the Pipeline
 
-To add a new document category:
+### Adding a New Document Category
+
 1. Create a subfolder under `knowledge_base/` (e.g., `knowledge_base/legal/`).
 2. Place documents inside.
 3. Re-run `python mentor_brain/ingest.py`.
 
 The ingestion script automatically derives `category` from the immediate subfolder name and stores it in every chunk's metadata. No code changes required.
+
+### Adding a New Department-Specific Knowledge Base
+
+1. Create a new folder under `mentor_brain/` (e.g., `mentor_brain/it_knowledge_base/`).
+2. Add an ingestion script or extend `ingest.py` to scan it.
+3. Instantiate a new `LocalVectorStore` pointing to the new persist directory.
+4. Add an entry to `DEPT_DB_MAP` in `graph.py`.
+
+The retrieval layer already supports arbitrary department DBs via the `DEPT_DB_MAP` pattern.

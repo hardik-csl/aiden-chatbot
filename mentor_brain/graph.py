@@ -17,6 +17,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .state import OnboardingState
 from .embeddings import get_embeddings
 from .vector_store import LocalVectorStore
+from .retrieval_config import RetrievalConfig
+from .category_inference import infer_category
+from .retrieval import (
+    get_category_filtered_context,
+    get_rag_context_with_sources,
+    get_sales_context_with_sources,
+    _format_context_with_sources,
+)
 try:
     from ..services.llm_service import generate_response
 except ImportError:  # pragma: no cover - allows direct top-level imports in tests/scripts
@@ -30,6 +38,7 @@ _logger = logging.getLogger(__name__)
 # ==========================================
 current_dir = os.path.dirname(os.path.abspath(__file__))
 embeddings = get_embeddings()
+_retrieval_config = RetrievalConfig()
 
 # HR Brain
 db_path = os.path.join(current_dir, "chroma_db")
@@ -38,78 +47,44 @@ vector_db = LocalVectorStore(persist_directory=db_path, embedding_function=embed
 # Sales Brain
 sales_db_path = os.path.join(current_dir, "chroma_db_sales")
 vector_db_sales = LocalVectorStore(persist_directory=sales_db_path, embedding_function=embeddings)
- 
-# NEW: Dynamic Department DB Mapping (Extensible)
+
+# Dynamic Department DB Mapping (Extensible)
 DEPT_DB_MAP = {
     "sales_odoo": vector_db_sales,
     "sales_sfdc": vector_db_sales,
-    # "it_support": it_db, # Easily add more here
+    # "it_support": it_db,
 }
 
 
 def get_smart_pool_context(query: str, state: OnboardingState) -> str:
-    """
-    Smart Pool Multi-DB Retriever:
-    1. Queries HR DB (Base)
-    2. Queries Department DB (Dynamic)
-    3. Merges & Sorts by similarity score (Chroma distance)
-    4. Deduplicates and returns Top 3 overall chunks
-    """
-    track = state.get("department_track", "unassigned")
-    dept_db = DEPT_DB_MAP.get(track)
-    
-    # Pool to store (Document, score) tuples
-    pool = []
-    
-    # 1. Search HR DB (Base)
-    hr_results = vector_db.similarity_search_with_score(query, k=3)
-    pool.extend(hr_results)
-    
-    # 2. Search Dept DB (if exists)
-    if dept_db:
-        search_kwargs = {"k": 3}
-        # Apply track filter if using the shared Sales DB to prevent cross-track noise
-        if dept_db == vector_db_sales:
-            track_clean = track.replace("sales_", "")
-            search_kwargs["filter"] = {"track": {"$in": [track_clean, "general"]}}
-        
-        dept_results = dept_db.similarity_search_with_score(query, **search_kwargs)
-        pool.extend(dept_results)
-        
-    # 3. Merge & Sort (Lower distance = more relevant in Chroma)
-    pool.sort(key=lambda x: x[1])
-    
-    # 4. Deduplicate and Final Cut (Top 3)
-    seen_content = set()
-    final_docs = []
-    for doc, score in pool:
-        # Simple deduplication by content
-        if doc.page_content not in seen_content:
-            final_docs.append(doc)
-            seen_content.add(doc.page_content)
-        if len(final_docs) >= 3:
-            break
-            
-    return "\n\n".join([doc.page_content for doc in final_docs])
-
+    context, _sources = get_category_filtered_context(
+        query,
+        state,
+        vector_db=vector_db,
+        sales_vector_db=vector_db_sales,
+        config=_retrieval_config,
+    )
+    return context
 
 
 def get_rag_context(query: str) -> str:
-    docs = vector_db.similarity_search(query, k=4)
-    return "\n".join([doc.page_content for doc in docs])
+    context, _sources = get_rag_context_with_sources(
+        query,
+        vector_db=vector_db,
+        config=_retrieval_config,
+    )
+    return context
 
 
 def get_sales_context(query: str, track: str, doc_type: str = "teaching") -> str:
-    track_clean = track.replace("sales_", "")
-    # Robust ChromaDB Syntax
-    filter_dict = {
-        "$and": [
-            {"track": {"$in": [track_clean, "general"]}},
-            {"type": {"$eq": doc_type}}
-        ]
-    }
-    docs = vector_db_sales.similarity_search(query, k=10, filter=filter_dict)
-    return "\n".join([doc.page_content for doc in docs])
+    context, _sources = get_sales_context_with_sources(
+        query,
+        track=track,
+        doc_type=doc_type,
+        sales_vector_db=vector_db_sales,
+        config=_retrieval_config,
+    )
+    return context
 
 
 # ==========================================

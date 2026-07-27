@@ -121,3 +121,26 @@ Sales chunks additionally include:
 ### File Name Collisions
 
 If two files have the same name in different categories, the metadata `relative_path` and `category` fields ensure they remain distinct in the vector store. Deletion uses `relative_path` to avoid removing the wrong file.
+
+---
+
+## Retrieval Configuration
+
+Retrieval behavior is controlled by `mentor_brain/retrieval_config.py`:
+
+- `similarity_threshold`: Minimum cosine similarity for a chunk to be included (default: `0.25`).
+- `enable_category_filter`: Automatically infer the relevant category from the user's question (default: `True`).
+- `max_chunks_per_source`: Limit chunks from a single file to prevent dominance (default: `2`).
+- `hr_top_k` / `sales_top_k` / `smart_pool_top_k`: Number of chunks to retrieve per database.
+
+To change defaults, edit the `RetrievalConfig` dataclass in `mentor_brain/retrieval_config.py`.
+
+### Category Inference
+
+The system automatically infers the most relevant document category from the user's question using keyword heuristics. For example:
+
+- "How do I apply for leave?" → `hr`
+- "Where is the office?" → `company`
+- "How do I set up my portal?" → `onboarding`
+
+If no category matches, the system falls back to a global search across all categories.
