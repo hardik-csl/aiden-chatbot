@@ -108,16 +108,21 @@ class AIKnowledgeDocument(models.Model):
         self.ensure_one()
         file_name = self.file_name
         module_dir = Path(__file__).resolve().parent.parent
+        kb_base = module_dir / 'mentor_brain' / 'knowledge_base'
 
-        # 1. Remove physical file from knowledge_base
-        kb_path = module_dir / 'mentor_brain' / 'knowledge_base' / file_name
+        kb_path = kb_base / file_name
         try:
             if kb_path.exists():
                 kb_path.unlink()
         except Exception as exc:
             raise UserError(_('Failed to delete physical file: %s') % str(exc))
 
-        # 2. Remove embeddings from ChromaDB index
+        relative_path = None
+        for root, _dirs, files in os.walk(kb_base):
+            if file_name in files:
+                relative_path = os.path.relpath(os.path.join(root, file_name), module_dir)
+                break
+
         db_path = module_dir / 'mentor_brain' / 'chroma_db' / 'index.json'
         try:
             if db_path.exists():
@@ -126,13 +131,15 @@ class AIKnowledgeDocument(models.Model):
                 records = [
                     record for record in records
                     if record.get('metadata', {}).get('source') != file_name
+                    and record.get('metadata', {}).get('relative_path') not in (
+                        None, file_name, f'knowledge_base/{file_name}', relative_path
+                    )
                 ]
                 with db_path.open('w', encoding='utf-8') as handle:
                     json.dump(records, handle, ensure_ascii=False)
         except Exception as exc:
             raise UserError(_('Failed to remove embeddings from knowledge base: %s') % str(exc))
 
-        # 3. Delete the database record
         self.sudo().unlink()
 
     def action_open_delete_wizard(self):

@@ -1,4 +1,7 @@
+import logging
 import os
+from pathlib import Path
+
 from langchain_core.documents import Document
 
 from pypdf import PdfReader
@@ -16,6 +19,9 @@ except ImportError:  # pragma: no cover - allows direct script execution
     from vector_store import LocalVectorStore
 
 
+logger = logging.getLogger(__name__)
+
+
 def _split_text(text: str, *, chunk_size: int = 1000, chunk_overlap: int = 100):
     if not text:
         return []
@@ -29,47 +35,101 @@ def _split_text(text: str, *, chunk_size: int = 1000, chunk_overlap: int = 100):
     return chunks
 
 
+def _derive_category(relative_path: str) -> str:
+    parts = Path(relative_path).parts
+    return parts[0] if parts else "general"
+
+
+def _extract_documents(file_path: str, category: str, relative_path: str) -> list[Document]:
+    docs: list[Document] = []
+    file_name = Path(file_path).name
+
+    if file_path.endswith('.pdf'):
+        reader = PdfReader(file_path)
+        for page_number, page in enumerate(reader.pages, start=1):
+            text = (page.extract_text() or "").strip()
+            if text:
+                docs.append(Document(
+                    page_content=text,
+                    metadata={
+                        "source": file_name,
+                        "relative_path": relative_path,
+                        "category": category,
+                        "page_number": page_number,
+                    },
+                ))
+        logger.info("Loaded PDF: %s (%d pages)", file_name, len(reader.pages))
+
+    elif file_path.endswith('.txt'):
+        with open(file_path, "r", encoding="utf-8") as handle:
+            text = handle.read().strip()
+        if text:
+            docs.append(Document(
+                page_content=text,
+                metadata={
+                    "source": file_name,
+                    "relative_path": relative_path,
+                    "category": category,
+                },
+            ))
+        logger.info("Loaded TXT: %s", file_name)
+
+    elif file_path.endswith('.docx'):
+        if docx2txt is None:
+            logger.warning("Skipping DOCX %s: docx2txt is not installed.", file_name)
+            return docs
+        text = (docx2txt.process(file_path) or "").strip()
+        if text:
+            docs.append(Document(
+                page_content=text,
+                metadata={
+                    "source": file_name,
+                    "relative_path": relative_path,
+                    "category": category,
+                },
+            ))
+        logger.info("Loaded DOCX: %s", file_name)
+
+    else:
+        logger.warning("Skipping unsupported file: %s", file_path)
+
+    return docs
+
+
 def build_vector_db():
     print("1. Loading documents from the knowledge_base folder...")
     current_dir = os.path.dirname(os.path.abspath(__file__))
     kb_path = os.path.join(current_dir, "knowledge_base")
 
-    docs = []
+    if not os.path.isdir(kb_path):
+        raise FileNotFoundError(f"Knowledge base folder not found: {kb_path}")
 
-    # Load documents directly so this script does not depend on langchain_community.
-    for file_name in os.listdir(kb_path):
-        file_path = os.path.join(kb_path, file_name)
+    docs: list[Document] = []
 
-        try:
-            if file_name.endswith('.pdf'):
-                reader = PdfReader(file_path)
-                text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
-                if text:
-                    docs.append(Document(page_content=text, metadata={"source": file_name}))
-                print(f"Loaded PDF: {file_name}")
-            elif file_name.endswith('.txt'):
-                with open(file_path, "r", encoding="utf-8") as handle:
-                    text = handle.read().strip()
-                if text:
-                    docs.append(Document(page_content=text, metadata={"source": file_name}))
-                print(f"Loaded TXT: {file_name}")
-            elif file_name.endswith('.docx'):
-                if docx2txt is None:
-                    raise RuntimeError("docx2txt is not installed.")
-                text = (docx2txt.process(file_path) or "").strip()
-                if text:
-                    docs.append(Document(page_content=text, metadata={"source": file_name}))
-                print(f"Loaded DOCX: {file_name}")
-        except Exception as e:
-            print(f"❌ Failed to load {file_name}: {e}")
+    for root, _dirs, files in os.walk(kb_path):
+        for file_name in files:
+            file_path = os.path.join(root, file_name)
+            relative_path = os.path.relpath(file_path, current_dir)
+            category = _derive_category(os.path.relpath(file_path, kb_path))
+
+            try:
+                file_docs = _extract_documents(file_path, category, relative_path)
+                docs.extend(file_docs)
+            except Exception as exc:
+                print(f"❌ Failed to load {file_name}: {exc}")
 
     print(f"\nTotal loaded: {len(docs)} document objects.")
 
     print("\n2. Splitting text into chunks...")
-    chunks = []
+    chunks: list[Document] = []
+    chunk_index = 0
     for doc in docs:
+        source = doc.metadata.get("source", "unknown")
         for chunk_text in _split_text(doc.page_content):
-            chunks.append(Document(page_content=chunk_text, metadata=doc.metadata))
+            chunk_metadata = dict(doc.metadata)
+            chunk_metadata["chunk_index"] = chunk_index
+            chunks.append(Document(page_content=chunk_text, metadata=chunk_metadata))
+            chunk_index += 1
     print(f"Created {len(chunks)} text chunks.")
 
     print("\n3. Generating embeddings and saving to ChromaDB...")
@@ -85,4 +145,5 @@ def build_vector_db():
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     build_vector_db()

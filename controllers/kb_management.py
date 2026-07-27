@@ -24,6 +24,14 @@ def _clean_ingest_details(details):
     return details
 
 
+def _resolve_relative_path(file_name: str) -> str | None:
+    for root, _dirs, files in os.walk(_KB_FOLDER):
+        if file_name in files:
+            full_path = os.path.join(root, file_name)
+            return os.path.relpath(full_path, _KB_FOLDER.parent)
+    return None
+
+
 def _trigger_ingestion():
     if not _INGEST_SCRIPT.exists():
         raise UserError(_("Ingestion script not found."))
@@ -152,11 +160,16 @@ class KnowledgeManagementController(http.Controller):
         except Exception as exc:
             raise UserError(_("Failed to delete physical file: %s") % str(exc))
 
+        relative_path = _resolve_relative_path(file_name)
         db_path = _INGEST_SCRIPT.parent / "chroma_db" / "index.json"
         try:
             if db_path.exists():
                 records = json.loads(db_path.read_text(encoding="utf-8"))
-                records = [r for r in records if r.get("metadata", {}).get("source") != file_name]
+                records = [
+                    r for r in records
+                    if r.get("metadata", {}).get("source") != file_name
+                    and r.get("metadata", {}).get("relative_path") not in (None, file_name, f"knowledge_base/{file_name}", relative_path)
+                ]
                 db_path.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
         except Exception as exc:
             raise UserError(_("Failed to remove embeddings from knowledge base: %s") % str(exc))

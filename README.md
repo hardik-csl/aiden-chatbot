@@ -345,29 +345,45 @@ python agent.py
 ## 8. Knowledge Base
 
 ### 8.1 Document Storage
+
 Knowledge base files are stored on disk at:
+
 ```
 mentor_brain/
-├── knowledge_base/          # HR documents
-│
-├── chroma_db/               # HR vector embeddings
-│
-├── sales_data/              # Sales documents
+├── knowledge_base/              # HR / company documents (recursive)
+│   ├── company/
+│   ├── hr/
+│   ├── onboarding/
+│   ├── sales/
+│   └── technical/
+├── chroma_db/                   # HR vector embeddings (JSON)
+├── sales_data/                  # Sales documents (recursive)
 │   ├── general/
 │   ├── odoo/
 │   ├── salesforce/
 │   └── roleplay/
-│
-└── chroma_db_sales/         # Sales vector embeddings
+└── chroma_db_sales/             # Sales vector embeddings (SQLite)
 ```
 
-### 8.2 How Ingestion Works
-1. Admin uploads a document through **Aiden → Knowledge Base** (or via the backend UI).
+### 8.2 Folder Categories
+
+| Category | Purpose |
+|----------|---------|
+| `company` | Corporate identity, contact, locations |
+| `hr` | Policies, code of conduct, attendance, leaves |
+| `onboarding` | Portal setup, platform guides |
+| `sales` | Industry info, service catalog |
+| `technical` | Case studies, success stories |
+
+### 8.3 How Ingestion Works
+1. Admin uploads a document through **Aiden → Knowledge Base** (or places it in a subfolder).
 2. File is saved to `mentor_brain/knowledge_base/` (or `sales_data/`).
 3. A subprocess runs `mentor_brain/ingest.py` (or `ingest_sales.py`).
-4. Text is extracted, chunked, embedded, and stored in the local JSON vector store.
+4. Script recursively scans all subfolders, extracts text, chunks, embeds, and stores in the local vector store.
+5. Every chunk stores: `source`, `relative_path`, `category`, `page_number` (if PDF), and `chunk_index`.
 
-### 8.3 Rebuilding the Vector Database
+### 8.4 Rebuilding the Vector Database
+
 ```bash
 # HR Brain
 cd /opt/csl-odoo/odoo/custom_addons/odoo_openai_chat/mentor_brain
@@ -377,10 +393,21 @@ python ingest.py
 python ingest_sales.py
 ```
 
-### 8.4 Updating Training Documents
-- Add/remove files in `knowledge_base/` or `sales_data/`.
+### 8.5 Updating Training Documents
+- Add/remove files in `knowledge_base/` or `sales_data/` subfolders.
 - Re-run the appropriate ingestion script.
 - In Odoo, go to **Knowledge Base** and click **Re-ingest** on any document to refresh its embeddings.
+
+### 8.6 Supported Formats
+
+| Format | HR Pipeline | Sales Pipeline |
+|--------|-------------|----------------|
+| PDF | Yes (pypdf) | Yes |
+| TXT | Yes | Yes |
+| DOCX | Yes (docx2txt) | Yes |
+| CSV | No | Yes |
+
+> **Note:** `docx2txt` is optional for the HR pipeline. If missing, `.docx` files are skipped with a warning.
 
 ---
 
@@ -414,10 +441,19 @@ odoo_openai_chat/
 │   ├── state.py              # TypedDict: OnboardingState
 │   ├── embeddings.py         # Deterministic MD5-based embeddings (zero-dependency)
 │   ├── vector_store.py       # Custom JSON-backed local vector store
-│   ├── ingest.py             # HR ChromaDB builder
-│   ├── ingest_sales.py       # Sales ChromaDB builder (HuggingFace embeddings)
-│   ├── knowledge_base/       # HR documents (.pdf, .txt, .docx, .csv)
-│   ├── sales_data/           # Sales documents (tagged by track + type)
+│   ├── ingest.py             # HR knowledge base builder (recursive scan)
+│   ├── ingest_sales.py       # Sales knowledge base builder (recursive scan)
+│   ├── knowledge_base/       # HR documents (.pdf, .txt, .docx)
+│   │   ├── company/
+│   │   ├── hr/
+│   │   ├── onboarding/
+│   │   ├── sales/
+│   │   └── technical/
+│   ├── sales_data/           # Sales documents (recursive)
+│   │   ├── general/
+│   │   ├── odoo/
+│   │   ├── salesforce/
+│   │   └── roleplay/
 │   ├── chroma_db/            # HR embeddings
 │   └── chroma_db_sales/      # Sales embeddings
 │
