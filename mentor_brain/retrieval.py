@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+from collections import defaultdict
 from typing import Sequence
 
 from langchain_core.documents import Document
@@ -12,6 +13,9 @@ from .retrieval_config import RetrievalConfig
 from .vector_store import LocalVectorStore
 
 logger = logging.getLogger(__name__)
+
+_CITATION_MARKER_RE = re.compile(r"\[cite(?::[^\]]*)?\]")
+_WHITESPACE_RE = re.compile(r"\s+")
 
 
 def _normalize_text(text: str) -> str:
@@ -47,6 +51,12 @@ def _cosine_similarity(left: Sequence[float], right: Sequence[float]) -> float:
         return 0.0
     dot = sum(a * b for a, b in zip(left, right))
     return dot  # vectors are already normalized
+
+
+def _strip_internal_citations(text: str) -> str:
+    text = _CITATION_MARKER_RE.sub("", text)
+    text = _WHITESPACE_RE.sub(" ", text).strip()
+    return text
 
 
 def _deduplicate_documents(
@@ -98,31 +108,53 @@ def _deduplicate_documents(
 
 def _format_context_with_sources(
     docs: Sequence[Document],
+    *,
+    config: RetrievalConfig | None = None,
 ) -> tuple[str, list[str]]:
-    formatted_chunks: list[str] = []
-    sources: list[str] = []
-    seen_sources: set[str] = set()
+    if config is None:
+        config = RetrievalConfig()
 
-    for doc in docs:
-        source = doc.metadata.get("source") or doc.metadata.get("source_file")
-        if not source:
-            source = "unknown"
-        if source not in seen_sources:
-            seen_sources.add(source)
-            sources.append(source)
+    cleaned_docs = [
+        Document(page_content=_strip_internal_citations(doc.page_content), metadata=doc.metadata)
+        for doc in docs
+    ]
 
-        category = doc.metadata.get("category")
+    if not config.enable_citations:
+        parts = [doc.page_content for doc in cleaned_docs if doc.page_content]
+        return "\n\n".join(parts), []
+
+    grouped: dict[str, tuple[set[str], list[str]]] = defaultdict(lambda: (set(), []))
+    order: list[str] = []
+
+    for doc in cleaned_docs:
+        source = doc.metadata.get("source") or doc.metadata.get("source_file") or "unknown"
         page_number = doc.metadata.get("page_number")
-        citation_parts = [f"Source: {source}"]
-        if category:
-            citation_parts.append(f"category={category}")
+
+        if source not in grouped:
+            order.append(source)
+            grouped[source] = (set(), [])
         if page_number:
-            citation_parts.append(f"page={page_number}")
-        citation = " | ".join(citation_parts)
+            grouped[source][0].add(str(page_number))
 
-        formatted_chunks.append(f"[{citation}]\n{doc.page_content}")
+        if doc.page_content:
+            grouped[source][1].append(doc.page_content)
 
-    context = "\n\n---\n\n".join(formatted_chunks)
+    parts: list[str] = []
+    sources: list[str] = []
+    for source in order:
+        page_numbers, chunks = grouped[source]
+        sources.append(source)
+        if len(page_numbers) == 1:
+            page_info = f" (Page {next(iter(page_numbers))})"
+        elif len(page_numbers) > 1:
+            page_info = f" (Pages {', '.join(sorted(page_numbers, key=int))})"
+        else:
+            page_info = ""
+        header = f"Source: {source}{page_info}" if page_info else f"Source: {source}"
+        parts.append(header)
+        parts.extend(chunks)
+
+    context = "\n\n".join(parts)
     return context, sources
 
 
@@ -185,7 +217,7 @@ def get_category_filtered_context(
     )
 
     top = deduped[: config.smart_pool_top_k]
-    context, sources = _format_context_with_sources(top)
+    context, sources = _format_context_with_sources(top, config=config)
     return context, sources
 
 
@@ -207,7 +239,7 @@ def get_rag_context_with_sources(
         threshold=config.dedup_near_threshold,
         max_per_source=config.max_chunks_per_source,
     )
-    return _format_context_with_sources(deduped)
+    return _format_context_with_sources(deduped, config=config)
 
 
 def get_sales_context_with_sources(
@@ -241,4 +273,4 @@ def get_sales_context_with_sources(
         threshold=config.dedup_near_threshold,
         max_per_source=config.max_chunks_per_source,
     )
-    return _format_context_with_sources(deduped)
+    return _format_context_with_sources(deduped, config=config)
