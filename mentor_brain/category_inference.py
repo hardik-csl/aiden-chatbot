@@ -8,7 +8,11 @@ from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from .config import load_project_env
+try:
+    from ..config import load_project_env
+except ImportError:  # pragma: no cover
+    from config import load_project_env  # type: ignore[no-redef]
+
 from .retrieval_config import RetrievalConfig
 
 try:
