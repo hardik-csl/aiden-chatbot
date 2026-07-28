@@ -57,3 +57,6 @@ htmlcov/
 # OS files
 .DS_Store
 Thumbs.db
+
+Project_Change_Log.docx
+data/
