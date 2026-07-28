@@ -58,5 +58,5 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-Project_Change_Log.docx
 data/
+*.docx
