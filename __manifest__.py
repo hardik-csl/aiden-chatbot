@@ -14,13 +14,15 @@
             'google-genai',
             'chromadb',
             'pypdf',
-            'sentence-transformers'
+            'sentence-transformers',
+            'psutil'
         ],
     },
     'data': [
         'security/security_groups.xml',
         'security/ir.model.access.csv',
         'security/ai_chat_security.xml',
+        'data/ir_cron.xml',
         'views/res_config_settings_views.xml',
         'views/ai_chat_menus.xml',
         'views/knowledge_document_views.xml',

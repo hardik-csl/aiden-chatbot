@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { Component, useState, onWillStart, onMounted } from "@odoo/owl";
+import { Component, useState, onWillStart, onMounted, onWillUnmount } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { sprintf } from "@web/core/utils/strings";
@@ -35,6 +35,21 @@ export class KnowledgeBaseManager extends Component {
 
         onMounted(() => {
             this._setupDragDrop();
+            // Auto-refresh every 10 seconds to check for status updates
+            this.refreshInterval = setInterval(() => {
+                if (this.state.documents.some(doc => doc.ingestion_status === 'pending')) {
+                    this.loadDocuments();
+                }
+            }, 10000);
+        });
+
+        onWillUnmount(() => {
+            if (this.refreshInterval) {
+                clearInterval(this.refreshInterval);
+            }
+            if (this._cleanupDragDrop) {
+                this._cleanupDragDrop();
+            }
         });
     }
 
@@ -70,11 +85,7 @@ export class KnowledgeBaseManager extends Component {
         };
     }
 
-    onWillUnmount() {
-        if (this._cleanupDragDrop) {
-            this._cleanupDragDrop();
-        }
-    }
+
 
     async loadDocuments() {
         this.state.loading = true;
@@ -148,13 +159,36 @@ export class KnowledgeBaseManager extends Component {
                 });
                 xhr.onreadystatechange = () => {
                     if (xhr.readyState === XMLHttpRequest.DONE) {
-                        if (xhr.status === 200) {
-                            resolve(JSON.parse(xhr.responseText));
+                        console.log("[UPLOAD] readyState=DONE", xhr.status, xhr.statusText, xhr.responseType, xhr.responseURL);
+                        const contentType = xhr.getResponseHeader("Content-Type") || "";
+                        console.log("[UPLOAD] Content-Type:", contentType);
+                        console.log("[UPLOAD] Response text:", xhr.responseText);
+                        const isJson = contentType.includes("application/json");
+                        let payload = null;
+                        if (isJson) {
+                            try {
+                                payload = JSON.parse(xhr.responseText);
+                            } catch (error) {
+                                console.error("UPLOAD JSON PARSE ERROR", error, "Response text:", xhr.responseText);
+                                reject(new Error("Invalid server response. Check console for details."));
+                                return;
+                            }
+                        }
+                        if (xhr.status === 200 && payload) {
+                            resolve(payload);
                         } else {
-                            const errorData = JSON.parse(xhr.responseText).catch(() => ({}));
-                            reject(new Error(errorData?.error || "Upload failed"));
+                            const message = payload?.error || (isJson ? "Upload failed" : `Server returned ${xhr.status} (${contentType})`);
+                            reject(new Error(message));
                         }
                     }
+                };
+                xhr.onerror = () => {
+                    console.error("[UPLOAD] XHR network error", xhr.status, xhr.statusText);
+                    reject(new Error("Network error during upload. Check console for details."));
+                };
+                xhr.onabort = () => {
+                    console.error("[UPLOAD] XHR aborted");
+                    reject(new Error("Upload was aborted."));
                 };
             });
 
@@ -164,12 +198,23 @@ export class KnowledgeBaseManager extends Component {
 
             const results = data.results || [];
             const successes = results.filter(r => r.status === "done").length;
+            const pending = results.filter(r => r.status === "pending").length;
             const failures = results.filter(r => r.status === "failed");
 
-            if (successes > 0) {
+            if (successes > 0 && failures.length === 0) {
                 this._notify(
-                    sprintf("%s document%s uploaded successfully.", successes, successes > 1 ? "s" : ""),
+                    sprintf("%s document%s uploaded and ingested successfully.", successes, successes > 1 ? "s" : ""),
                     "success"
+                );
+            } else if (pending > 0) {
+                this._notify(
+                    sprintf("%s document%s uploaded. Processing in background - check status shortly.", pending, pending > 1 ? "s" : ""),
+                    "info"
+                );
+            } else if (successes > 0 && failures.length > 0) {
+                this._notify(
+                    sprintf("%s document%s uploaded successfully, %s failed.", successes, successes > 1 ? "s" : "", failures.length),
+                    "warning"
                 );
             }
             if (failures.length > 0) {

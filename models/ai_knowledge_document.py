@@ -1,6 +1,8 @@
 import base64
 import json
+import logging
 import os
+import psutil
 import re
 import subprocess
 import sys
@@ -99,23 +101,47 @@ class AIKnowledgeDocument(models.Model):
             counter += 1
 
         self.file_name = target_name
-        target_path.write_bytes(base64.b64decode(payload))
+        
+        # Decode and validate payload before writing
+        decoded_data = base64.b64decode(payload)
+        if not decoded_data or len(decoded_data) == 0:
+            raise ValueError(_("Uploaded file data is empty."))
+        
+        target_path.write_bytes(decoded_data)
         return str(target_path)
 
-    def _trigger_ingestion(self):
+    def _trigger_ingestion(self, *, async_mode: bool = False):
+        """Trigger ingestion for this specific document only."""
         module_dir = Path(__file__).resolve().parent.parent
         script_path = module_dir / 'mentor_brain' / 'ingest.py'
         if not script_path.exists():
             raise UserError(_('Ingestion script not found.'))
 
+        knowledge_dir = module_dir / 'mentor_brain' / 'knowledge_base'
+        knowledge_dir.mkdir(parents=True, exist_ok=True)
+
         python = _find_suitable_python()
+        cmd = [python, str(script_path), '--file', self.file_name]
+
+        if async_mode:
+            try:
+                subprocess.Popen(
+                    cmd,
+                    cwd=str(module_dir),
+                    start_new_session=True,
+                    close_fds=True,
+                )
+            except Exception as exc:
+                raise UserError(_('Failed to start ingestion: %s') % str(exc)) from exc
+            return True
+
         try:
             completed = subprocess.run(
-                [python, str(script_path)],
+                cmd,
                 capture_output=True,
                 text=True,
                 cwd=str(module_dir),
-                timeout=600,
+                timeout=300,  # 5 minutes for single file
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
@@ -139,16 +165,35 @@ class AIKnowledgeDocument(models.Model):
     def action_ingest_document(self):
         self.ensure_one()
         try:
-            self._trigger_ingestion()
+            self._trigger_ingestion(async_mode=True)
+            self.ingestion_status = 'pending'
+            self.ingestion_error = False
+            self.ingested = False
         except Exception as exc:
             self.ingestion_status = 'failed'
             self.ingestion_error = str(exc)
             self.ingested = False
             raise
+        return True
 
-        self.ingestion_status = 'done'
-        self.ingestion_error = False
-        self.ingested = True
+    def action_rebuild_knowledge_base(self):
+        self.ensure_one()
+        module_dir = Path(__file__).resolve().parent.parent
+        script_path = module_dir / 'mentor_brain' / 'ingest.py'
+        if not script_path.exists():
+            raise UserError(_('Ingestion script not found.'))
+
+        python = _find_suitable_python()
+        try:
+            subprocess.Popen(
+                [python, str(script_path)],
+                cwd=str(module_dir),
+                start_new_session=True,
+                close_fds=True,
+            )
+        except Exception as exc:
+            raise UserError(_('Failed to start knowledge base rebuild: %s') % str(exc)) from exc
+
         return True
 
     def action_delete_document(self):
@@ -199,6 +244,86 @@ class AIKnowledgeDocument(models.Model):
             'target': 'new',
             'context': {'default_document_id': self.id},
         }
+
+    @api.model
+    def _cron_process_pending_ingestion(self):
+        """Process pending documents using subprocess to avoid memory issues in cron thread."""
+        logger = logging.getLogger(__name__)
+        
+        # Check available memory before processing
+        available_memory = psutil.virtual_memory().available
+        
+        # Skip if memory is low (less than 800MB available)
+        if available_memory < 800 * 1024 * 1024:  # 800MB
+            logger.warning("Skipping ingestion due to low memory: %d MB available", available_memory // (1024 * 1024))
+            return
+        
+        # Process only one document per run to minimize memory impact
+        pending_docs = self.search([
+            ('ingestion_status', '=', 'pending'),
+            ('ingested', '=', False)
+        ], limit=1)  # Process only 1 document per run
+        
+        if not pending_docs:
+            return
+        
+        doc = pending_docs[0]
+        try:
+            # Mark as processing to avoid duplicate processing
+            doc.write({'ingestion_status': 'pending'})  # Keep pending but process
+            self.env.cr.commit()
+            
+            # Use subprocess to run ingestion outside of Odoo memory space
+            module_dir = Path(__file__).resolve().parent.parent
+            script_path = module_dir / 'mentor_brain' / 'ingest.py'
+            python = _find_suitable_python()
+            
+            # Run ingestion as subprocess with timeout
+            completed = subprocess.run(
+                [python, str(script_path), '--file', doc.file_name],
+                capture_output=True,
+                text=True,
+                cwd=str(module_dir),
+                timeout=600,  # 10 minutes timeout
+                check=False,
+            )
+            
+            if completed.returncode == 0:
+                doc.write({
+                    'ingestion_status': 'done',
+                    'ingestion_error': False,
+                    'ingested': True,
+                })
+                logger.info("Successfully ingested document: %s", doc.name)
+            else:
+                error_details = completed.stderr.strip() or completed.stdout.strip() or 'Unknown error'
+                error_details = _WARNING_RE.sub('', error_details).strip()
+                if 'Traceback (most recent call last):' in error_details:
+                    traceback_tail = error_details.split('Traceback (most recent call last):', 1)[-1].strip()
+                    last_line = traceback_tail.splitlines()[-1].strip() if traceback_tail else error_details
+                    error_details = last_line or error_details
+                
+                doc.write({
+                    'ingestion_status': 'failed',
+                    'ingestion_error': error_details,
+                    'ingested': False,
+                })
+                logger.error("Failed to ingest document %s: %s", doc.name, error_details)
+            
+            self.env.cr.commit()
+            
+        except subprocess.TimeoutExpired as exc:
+            doc.write({
+                'ingestion_status': 'failed',
+                'ingestion_error': 'Ingestion timed out',
+                'ingested': False,
+            })
+            self.env.cr.commit()
+            logger.error("Ingestion timed out for document %s", doc.name)
+            
+        except Exception as exc:
+            logger.error("Failed to process document %s: %s", doc.name, str(exc))
+            self.env.cr.rollback()
 
 
 class AIKnowledgeDeleteWizard(models.TransientModel):
@@ -290,36 +415,67 @@ class AIKnowledgeUploadWizard(models.TransientModel):
                     uploaded_by=self.env.user.name,
                     description='',
                 )
+
+                module_dir = Path(__file__).resolve().parent.parent
+                knowledge_dir = module_dir / 'mentor_brain' / 'knowledge_base'
+                knowledge_dir.mkdir(parents=True, exist_ok=True)
+
+                target_name = metadata['file_name']
+                target_path = knowledge_dir / target_name
+                counter = 1
+                while target_path.exists():
+                    stem = Path(metadata['file_name']).stem
+                    suffix = Path(metadata['file_name']).suffix
+                    target_name = f'{stem}-{counter}{suffix}'
+                    target_path = knowledge_dir / target_name
+                    counter += 1
+
+                if attachment.store_fname:
+                    source_path = attachment._full_path(attachment.store_fname)
+                    with open(source_path, 'rb') as src, open(target_path, 'wb') as dst:
+                        shutil.copyfileobj(src, dst, length=1024 * 1024)
+                else:
+                    data = base64.b64decode(attachment.datas or '')
+                    if not data:
+                        raise ValueError(_("Uploaded file data is empty."))
+                    target_path.write_bytes(data)
+
+                actual_size = target_path.stat().st_size
+                if actual_size == 0:
+                    raise UserError(_("Uploaded file is empty."))
+                logger.info("KB wizard file saved: name=%s size=%s path=%s", target_name, actual_size, target_path)
+
                 document = document_model.create({
-                    'name': attachment.name,
+                    'name': target_name,
                     'description': metadata['description'],
-                    'file_name': metadata['file_name'],
-                    'datas': attachment.datas,
+                    'file_name': target_name,
+                    'datas': False,
                     'mime_type': metadata['mime_type'],
-                    'file_size': metadata['file_size'],
+                    'file_size': actual_size,
                     'upload_date': fields.Datetime.now(),
                     'uploaded_by': self.env.user.id,
                     'ingestion_status': 'pending',
                     'ingested': False,
                 })
-                document._materialize_uploaded_file(attachment.datas, attachment.name)
-                successful_documents.append(document)
-            except Exception as exc:
-                failures.append(f'{attachment.name}: {exc}')
+                logger.info("KB wizard document created: doc_id=%s name=%s", document.id, document.file_name)
 
-        if successful_documents:
-            try:
-                for document in successful_documents:
-                    document._trigger_ingestion()
-                    document.ingestion_status = 'done'
-                    document.ingestion_error = False
-                    document.ingested = True
-            except Exception as exc:
-                failures.append(str(exc))
-                for document in successful_documents:
+                try:
+                    available_memory = psutil.virtual_memory().available
+                    if available_memory < 1.2 * 1024 * 1024 * 1024:
+                        logger.warning("KB wizard ingestion deferred: low memory (%d MB available) for doc_id=%s name=%s", available_memory // (1024 * 1024), document.id, document.file_name)
+                    else:
+                        document._trigger_ingestion(async_mode=True)
+                        logger.info("KB wizard ingestion started (async): doc_id=%s name=%s", document.id, document.file_name)
+                    successful_documents.append(document)
+                except Exception as ingestion_exc:
                     document.ingestion_status = 'failed'
-                    document.ingestion_error = str(exc)
+                    document.ingestion_error = str(ingestion_exc)
                     document.ingested = False
+                    logger.error("KB wizard ingestion start failed: doc_id=%s name=%s error=%s", document.id, document.file_name, str(ingestion_exc))
+                    failures.append(f'{attachment.name}: {ingestion_exc}')
+            except Exception as exc:
+                logger.error("KB wizard upload failed: attachment=%s error=%s", attachment.name, str(exc))
+                failures.append(f'{attachment.name}: {exc}')
 
         self.progress = 100
         self.state = 'done'

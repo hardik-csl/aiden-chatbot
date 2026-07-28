@@ -21,6 +21,7 @@
             <form string="Knowledge Document">
                 <header>
                     <button name="action_ingest_document" type="object" string="Re-ingest" class="oe_highlight" groups="odoo_openai_chat.group_open_ai_admin"/>
+                    <button name="action_rebuild_knowledge_base" type="object" string="Rebuild Knowledge Base" class="btn-secondary" groups="odoo_openai_chat.group_open_ai_admin"/>
                     <button name="action_open_delete_wizard" type="object" string="Delete" class="btn-danger" groups="odoo_openai_chat.group_open_ai_admin"/>
                 </header>
                 <sheet>

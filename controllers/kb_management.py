@@ -1,6 +1,9 @@
 import json
+import logging
 import os
+import psutil
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -8,6 +11,8 @@ from pathlib import Path
 from odoo import http, fields, _
 from odoo.exceptions import AccessError, UserError
 from odoo.http import request
+
+logger = logging.getLogger(__name__)
 
 
 _WARNING_RE = re.compile(r"^(.*Warning:.*)$", re.MULTILINE)
@@ -77,13 +82,29 @@ def _find_suitable_python() -> str:
     return sys.executable
 
 
-def _trigger_ingestion():
+def _trigger_ingestion(file_name: str | None = None, *, async_mode: bool = False):
     if not _INGEST_SCRIPT.exists():
         raise UserError(_("Ingestion script not found."))
     python = _find_suitable_python()
+    cmd = [python, str(_INGEST_SCRIPT)]
+    if file_name:
+        cmd.extend(["--file", file_name])
+
+    if async_mode:
+        try:
+            subprocess.Popen(
+                cmd,
+                cwd=str(_INGEST_SCRIPT.parent.parent),
+                start_new_session=True,
+                close_fds=True,
+            )
+        except Exception as exc:
+            raise UserError(_("Failed to start ingestion: %s") % str(exc)) from exc
+        return True
+
     try:
         completed = subprocess.run(
-            [python, str(_INGEST_SCRIPT)],
+            cmd,
             capture_output=True,
             text=True,
             cwd=str(_INGEST_SCRIPT.parent.parent),
@@ -127,11 +148,22 @@ class KnowledgeManagementController(http.Controller):
 
     @http.route("/kb/api/upload", type="http", auth="user", methods=["POST"], csrf=False)
     def upload_document(self, **post):
+        try:
+            return self._upload_document_impl(**post)
+        except Exception as exc:
+            return request.make_response(
+                json.dumps({"error": str(exc)}),
+                headers=[("Content-Type", "application/json")],
+                status=500,
+            )
+
+    def _upload_document_impl(self, **post):
         if not request.env.user.has_group("odoo_openai_chat.group_open_ai_admin"):
             raise AccessError(_("Only Knowledge Base Admins can manage documents."))
 
         upload_files = request.httprequest.files.getlist("files[]")
         if not upload_files:
+            logger.info("KB upload rejected: no files in request")
             return request.make_response(
                 json.dumps({"error": _("No files selected.")}),
                 headers=[("Content-Type", "application/json")],
@@ -140,25 +172,14 @@ class KnowledgeManagementController(http.Controller):
 
         results = []
         for uploaded in upload_files:
+            target_path = None
+            document = None
             try:
                 file_name = uploaded.filename
-                file_bytes = uploaded.read()
-                file_size = len(file_bytes)
                 mime_type = uploaded.content_type or "application/octet-stream"
+                logger.info("KB upload started: original_name=%s mime=%s", file_name, mime_type)
 
-                document = request.env["ai.knowledge.document"].sudo().create({
-                    "name": file_name,
-                    "file_name": file_name,
-                    "datas": file_bytes,
-                    "mime_type": mime_type,
-                    "file_size": file_size,
-                    "upload_date": fields.Datetime.now(),
-                    "uploaded_by": request.env.user.id,
-                    "ingestion_status": "pending",
-                    "ingested": False,
-                })
-
-                target_path = _KB_FOLDER / document.file_name
+                target_path = _KB_FOLDER / file_name
                 if target_path.exists():
                     stem = target_path.stem
                     suffix = target_path.suffix
@@ -166,25 +187,75 @@ class KnowledgeManagementController(http.Controller):
                     while target_path.exists():
                         target_path = _KB_FOLDER / f"{stem}-{counter}{suffix}"
                         counter += 1
-                    document.file_name = target_path.name
-                target_path.write_bytes(file_bytes)
+                    file_name = target_path.name
 
-                details = _trigger_ingestion()
-                document.sudo().write({
-                    "ingestion_status": "done",
-                    "ingestion_error": False,
-                    "ingested": True,
+                if hasattr(uploaded, "stream"):
+                    with uploaded.stream as stream, open(target_path, "wb") as f:
+                        shutil.copyfileobj(stream, f, length=1024 * 1024)
+                elif hasattr(uploaded, "read"):
+                    with open(target_path, "wb") as f:
+                        shutil.copyfileobj(uploaded, f, length=1024 * 1024)
+                else:
+                    raise UserError(_("Cannot read uploaded file."))
+
+                actual_size = target_path.stat().st_size
+                if actual_size == 0:
+                    logger.warning("KB upload skipped zero-byte write: resolved_name=%s path=%s", file_name, target_path)
+                    raise UserError(_("Uploaded file is empty after write."))
+                logger.info("KB file saved: resolved_name=%s size=%s path=%s", file_name, actual_size, target_path)
+
+                document = request.env["ai.knowledge.document"].sudo().create({
+                    "name": file_name,
+                    "file_name": file_name,
+                    "datas": False,
+                    "mime_type": mime_type,
+                    "file_size": actual_size,
+                    "upload_date": fields.Datetime.now(),
+                    "uploaded_by": request.env.user.id,
+                    "ingestion_status": "pending",
+                    "ingested": False,
                 })
-                results.append({"id": document.id, "name": document.file_name, "status": "done"})
-            except Exception as exc:
-                if "document" in locals():
+                logger.info("KB document created: doc_id=%s name=%s", document.id, document.file_name)
+
+                try:
+                    available_memory = psutil.virtual_memory().available
+                    if available_memory < 1.2 * 1024 * 1024 * 1024:
+                        logger.warning("KB ingestion deferred: low memory (%d MB available) for doc_id=%s name=%s", available_memory // (1024 * 1024), document.id, document.file_name)
+                        results.append({"id": document.id, "name": document.file_name, "status": "pending"})
+                    else:
+                        _trigger_ingestion(file_name=file_name, async_mode=True)
+                        logger.info("KB ingestion started (async): doc_id=%s name=%s", document.id, document.file_name)
+                        results.append({"id": document.id, "name": document.file_name, "status": "pending"})
+                except Exception as ingestion_exc:
                     document.sudo().write({
                         "ingestion_status": "failed",
-                        "ingestion_error": str(exc),
+                        "ingestion_error": str(ingestion_exc),
                         "ingested": False,
                     })
-                results.append({"name": uploaded.filename or "unknown", "status": "failed", "error": str(exc)})
+                    logger.error("KB ingestion start failed: doc_id=%s name=%s error=%s", document.id, document.file_name, str(ingestion_exc))
+                    results.append({"id": document.id, "name": document.file_name, "status": "failed", "error": str(ingestion_exc)})
+            except Exception as exc:
+                import traceback
+                error_message = str(exc)
+                error_traceback = traceback.format_exc()
+                if target_path is not None and target_path.exists():
+                    try:
+                        target_path.unlink()
+                    except Exception:
+                        pass
+                if document is not None:
+                    try:
+                        document.sudo().write({
+                            "ingestion_status": "failed",
+                            "ingestion_error": f"{error_message}\n{error_traceback}",
+                            "ingested": False,
+                        })
+                    except Exception:
+                        pass
+                logger.error("KB upload failed: original_name=%s resolved_name=%s error=%s", uploaded.filename, file_name, error_message)
+                results.append({"name": uploaded.filename or "unknown", "status": "failed", "error": error_message, "traceback": error_traceback})
 
+        logger.info("KB upload finished: results=%s", results)
         return request.make_response(
             json.dumps({"results": results}),
             headers=[("Content-Type", "application/json")],
@@ -223,3 +294,14 @@ class KnowledgeManagementController(http.Controller):
 
         document.sudo().unlink()
         return {"success": True}
+
+    @http.route("/kb/api/rebuild-index", type="json", auth="user", methods=["POST"], csrf=False)
+    def rebuild_index(self):
+        if not request.env.user.has_group("odoo_openai_chat.group_open_ai_admin"):
+            raise AccessError(_("Only Knowledge Base Admins can manage documents."))
+
+        try:
+            _trigger_ingestion()
+            return {"success": True, "message": _("Knowledge base rebuild started.")}
+        except Exception as exc:
+            return {"success": False, "error": str(exc)}
